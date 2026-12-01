@@ -1,0 +1,18 @@
+[
+  {
+    "question": "¿Cuántos días de vacaciones me corresponden al año?",
+    "expectedArticles": ["67"]
+  },
+  {
+    "question": "¿Cuál es la duración máxima de la jornada ordinaria de trabajo?",
+    "expectedArticles": ["22"]
+  },
+  {
+    "question": "¿Cuáles son las causales de término del contrato de trabajo?",
+    "expectedArticles": ["159"]
+  },
+  {
+    "question": "¿Me pueden despedir por necesidades de la empresa?",
+    "expectedArticles": ["161"]
+  }
+]

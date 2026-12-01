@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Rag.Api/Rag.Api.csproj" />
+    <Project Path="src/Rag.Core/Rag.Core.csproj" />
+    <Project Path="src/Rag.Infrastructure/Rag.Infrastructure.csproj" />
+    <Project Path="src/Rag.Ingestion/Rag.Ingestion.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Rag.Evals/Rag.Evals.csproj" />
+    <Project Path="tests/Rag.IntegrationTests/Rag.IntegrationTests.csproj" />
+    <Project Path="tests/Rag.UnitTests/Rag.UnitTests.csproj" />
+  </Folder>
+</Solution>
