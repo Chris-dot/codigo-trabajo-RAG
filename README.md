@@ -95,7 +95,7 @@ docs/adr/                # Architecture decision records
 
 ## Stage 0: Foundation
 
-**Estimate:** 1–2 evenings
+
 
 - [ ] Create the repo with `main` protected and pull requests required.
 - [x] Set up the solution layout shown above.
@@ -113,7 +113,6 @@ docs/adr/                # Architecture decision records
 
 ## Stage 1: Document Ingestion
 
-**Estimate:** 1 weekend
 
 - [ ] **Get the corpus:** download the Código del Trabajo from BCN (Biblioteca del Congreso Nacional) as PDF or HTML.
 - [ ] **Parse it into clean text:** PdfPig for PDFs, AngleSharp for HTML. Strip headers, footers and page numbers.
@@ -157,7 +156,6 @@ create index on chunks using gin (tsv);
 
 ## Stage 2: Retrieval and Evaluation
 
-**Estimate:** 1 weekend. ⭐ The most important stage.
 
 - [ ] **Vector search:** top 20 chunks by cosine distance.
 - [ ] **Keyword search:** top 20 chunks by `ts_rank` using `websearch_to_tsquery('spanish', ...)`. This catches exact terms like *"artículo 159"* or *"finiquito"*.
@@ -177,7 +175,6 @@ create index on chunks using gin (tsv);
 
 ## Stage 3: Answer Generation
 
-**Estimate:** 1 weekend
 
 - [ ] **`IChatProvider` interface** with `StreamAsync(messages, ct)`.
   - [ ] `GroqProvider`
@@ -199,7 +196,6 @@ create index on chunks using gin (tsv);
 
 ## Stage 4: Making the API Production-Grade
 
-**Estimate:** 1 weekend
 
 - [ ] **Upload pipeline:**
   - `POST /api/documents` saves the file and queues it on a `Channel<T>`, processed by a `BackgroundService`.
@@ -221,7 +217,6 @@ create index on chunks using gin (tsv);
 
 ## Stage 5: Frontend
 
-**Estimate:** 1 weekend
 
 - [ ] **Chat UI** that renders streamed tokens as they arrive.
 - [ ] **Citation chips** that open a side panel showing the source article.
@@ -236,7 +231,6 @@ create index on chunks using gin (tsv);
 
 ## Stage 6: Observability
 
-**Estimate:** 1 evening
 
 - [ ] **OpenTelemetry custom spans:**
   - `embed_query`
@@ -254,7 +248,6 @@ create index on chunks using gin (tsv);
 
 ## Stage 7: Infrastructure and CI/CD
 
-**Estimate:** 1 weekend
 
 - [ ] **Dockerfile:** multi-stage build that includes the ONNX model in the image (no download on cold start); chiseled or alpine base image.
 - [ ] **Bicep:**
@@ -280,7 +273,6 @@ create index on chunks using gin (tsv);
 
 ## Stage 8: Presentation
 
-**Estimate:** 1–2 evenings
 
 - [ ] **Final README:**
   - [ ] One-line pitch
