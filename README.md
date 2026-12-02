@@ -2,8 +2,22 @@
 
 A production-grade Retrieval-Augmented Generation (RAG) application that answers questions about the Chilean Código del Trabajo, with cited sources. It runs at **$0/month**.
 
-> **Status:** Stage 0 (Foundation) in progress
+> **Status:** Stages 0–1 done ✅ · Next: Stage 2 (Retrieval and Evaluation)
 > **Goal:** A portfolio project that looks and behaves like production software. Free tiers only, nothing to pay for maintenance.
+
+## Progress
+
+| Stage | Status | Result |
+|---|---|---|
+| 0. Foundation | ✅ Done (cloud accounts and branch protection pending) | `docker compose up` serves `/health` and `/health/ready` (Postgres + pgvector); CI on every PR |
+| 1. Document Ingestion | ✅ Done ([#5](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/5), [#6](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/6)) | 309-page BCN PDF → **732 articles** (23 transitory, 18 repealed skipped) → **792 chunks** embedded and stored in 1:26 on CPU; a second run embeds **0** |
+| 2. Retrieval and Evaluation | ⏭️ Next | |
+| 3. Answer Generation | Pending | |
+| 4. Production-Grade API | Pending | |
+| 5. Frontend | Pending | |
+| 6. Observability | Pending | |
+| 7. Infrastructure and CI/CD | Partly done: CI (build, tests, Docker image, embedding parity) and Dependabot | |
+| 8. Presentation | Pending | |
 
 ---
 
@@ -53,6 +67,7 @@ Use `--connection "<connection string>"` or the `RAG_CONNECTION_STRING` variable
 
 ## Table of Contents
 
+- [Progress](#progress)
 - [Quick Start](#quick-start)
 - [Tech Stack](#tech-stack)
 - [Repository Structure](#repository-structure)
@@ -73,14 +88,17 @@ Use `--connection "<connection string>"` or the `RAG_CONNECTION_STRING` variable
 
 | Layer | Choice | Why |
 |---|---|---|
+| Runtime | .NET 10 (LTS), C# | See ADR 0001 |
 | LLM (primary) | Groq (free tier) | Fast; returns 429 at the limit instead of charging |
 | LLM (fallback) | Gemini (free tier) | Automatic fallback when Groq is rate-limited or down |
-| Embeddings | `multilingual-e5-small` (384 dims) via ONNX Runtime, in-process | Free, no rate limits, handles Spanish |
-| Vector store | Postgres + pgvector (Supabase / Neon free tier) | Hybrid search (vector + full-text) in one database |
+| PDF parsing | PdfPig | Word positions let the parser drop BCN's margin notes |
+| Embeddings | `multilingual-e5-small` (384 dims) via ONNX Runtime 1.30, in-process; tokenizer via `Microsoft.ML.Tokenizers` | Free, no rate limits, handles Spanish; a CI job checks it matches Hugging Face's output |
+| Vector store | Postgres 16 + pgvector (Supabase / Neon free tier), Npgsql + `Pgvector` | Hybrid search (vector + full-text) in one database |
 | Backend | ASP.NET Core minimal API, Docker | Answers streamed to the browser (SSE) |
 | Backend hosting | Azure Container Apps (scale to zero) | Monthly free allowance |
 | Frontend | React (Vite) or Blazor on Azure Static Web Apps (free plan) | |
-| CI/CD | GitHub Actions + GHCR | |
+| CI/CD | GitHub Actions + GHCR, Dependabot | |
+| Tests | xUnit, Testcontainers (real pgvector), `WebApplicationFactory` | |
 | Infrastructure as code | Bicep | |
 | Observability | OpenTelemetry → Application Insights / Aspire dashboard | |
 
@@ -92,17 +110,24 @@ Use `--connection "<connection string>"` or the `RAG_CONNECTION_STRING` variable
 
 ```
 src/
-  Rag.Api/               # ASP.NET Core minimal API
-  Rag.Core/              # Domain, interfaces (IChatProvider, IEmbedder, IRetriever)
-  Rag.Infrastructure/    # Postgres, Groq/Gemini clients, ONNX embedder
-  Rag.Ingestion/         # Chunking + parsing
-web/                     # React (Vite) or Blazor
+  Rag.Api/                # ASP.NET Core minimal API (health checks so far)
+  Rag.Core/               # Models and interfaces (IEmbedder, IChunkStore, IRetriever, IChatProvider), RRF
+  Rag.Infrastructure/     # Postgres/pgvector store, migrations runner, ONNX embedder (Groq/Gemini later)
+  Rag.Ingestion/          # PDF text extraction, cleaning, article parsing, chunking, ingestion service
+  Rag.Ingestion.Cli/      # `rag-ingest` command: chunk / migrate / ingest
 tests/
   Rag.UnitTests/
-  Rag.IntegrationTests/  # Testcontainers + pgvector
-  Rag.Evals/             # Golden-set evaluation
-infra/                   # Bicep
-docs/adr/                # Architecture decision records
+  Rag.IntegrationTests/   # Testcontainers + real pgvector, API health endpoint
+  Rag.ModelTests/         # Embedder vs Hugging Face reference (runs in the embedding-parity CI job)
+  Rag.Evals/              # Golden-set evaluation (Stage 2)
+db/migrations/            # SQL migrations, embedded in Rag.Infrastructure
+scripts/                  # download-model.ps1 / .sh
+tools/                    # embedding_reference.py (Hugging Face reference for the parity check)
+data/                     # raw/ source PDF and out/ generated files (git-ignored; see data/README.md)
+models/                   # embedding model files (git-ignored)
+docs/adr/                 # Architecture decision records
+web/                      # Frontend (Stage 5)
+infra/                    # Bicep (Stage 7)
 ```
 
 ---
@@ -111,7 +136,8 @@ docs/adr/                # Architecture decision records
 
 
 
-- [ ] Create the repo with `main` protected and pull requests required.
+- [x] Create the repo ([Chris-dot/codigo-trabajo-RAG](https://github.com/Chris-dot/codigo-trabajo-RAG)); all changes go through pull requests with CI.
+- [ ] Protect `main`: the "ProtectedBranch" ruleset exists but is **disabled** and targets no branch. Enable it for `main`, require a pull request, and require the `build-and-test`, `docker-build` and `embedding-parity` checks.
 - [x] Set up the solution layout shown above.
 - [x] Add `docker-compose.yml` with `pgvector/pgvector:pg16` + the API, so `docker compose up` runs everything.
 - [ ] Create accounts: Groq, Google AI Studio (Gemini), Supabase or Neon, Azure.
@@ -121,7 +147,9 @@ docs/adr/                # Architecture decision records
   - [x] Why pgvector over a dedicated vector database
   - [x] Why embeddings run locally
 
-✅ **Done when:** `docker compose up` starts Postgres and a `/health` endpoint that returns `200`.
+✅ **Done when:** `docker compose up` starts Postgres and a `/health` endpoint that returns `200`. **Met.**
+
+**Added beyond the plan:** GitHub Actions CI (build, tests, Docker image build), Dependabot for NuGet / Actions / Docker, `/health/ready` checking Postgres and pgvector, and Reciprocal Rank Fusion with unit tests (written early for Stage 2).
 
 ---
 
@@ -136,35 +164,31 @@ docs/adr/                # Architecture decision records
   - Keep metadata with each chunk: `libro`, `título`, `artículo`, `página`, `source_url`.
 - [x] **Embedding model:** `multilingual-e5-small` exported to ONNX, run with `Microsoft.ML.OnnxRuntime` behind an `IEmbedder` interface.
   - Prefix documents with `"passage: "` and questions with `"query: "`.
-- [x] **Create the schema:**
-
-```sql
-create extension if not exists vector;
-
-create table documents (
-  id uuid primary key,
-  title text,
-  source_url text,
-  status text,
-  created_at timestamptz default now()
-);
-
-create table chunks (
-  id uuid primary key,
-  document_id uuid references documents(id),
-  content text not null,
-  metadata jsonb,
-  embedding vector(384),
-  tsv tsvector generated always as (to_tsvector('spanish', content)) stored
-);
-
-create index on chunks using hnsw (embedding vector_cosine_ops);
-create index on chunks using gin (tsv);
-```
-
+- [x] **Create the schema:** `documents` and `chunks` with a `vector(384)` column (HNSW, cosine) and a Spanish `tsvector` column (GIN). See [`db/migrations`](db/migrations), applied by `rag-ingest migrate`, which records each file in `schema_migrations`.
 - [x] **Make ingestion repeatable:** hash each chunk's content and skip unchanged chunks on re-runs.
 
-✅ **Done when:** one CLI command loads the whole Código into Postgres, and running it again changes nothing.
+✅ **Done when:** one CLI command loads the whole Código into Postgres, and running it again changes nothing. **Met:** the first `ingest` embedded 792 chunks in 1:26; the second reported `Embedded: 0, Unchanged: 792`.
+
+### Results
+
+| Measure | Value |
+|---|---|
+| Source | BCN PDF, version of 23-JUL-2026, 309 pages |
+| Articles | 732 (23 transitory, 18 repealed and skipped); no duplicates; only gap 412–414, which the PDF itself doesn't contain |
+| Chunks | 792; 11–367 words (avg 154), each with Libro / Título / Capítulo / Párrafo / artículo / page metadata |
+| Ingestion time | 1:26 for all chunks on CPU; re-runs skip unchanged chunks by SHA-256 |
+| Embedder correctness | Token IDs identical to Hugging Face and embeddings with cosine similarity ≥ 0.9999 on 8 reference texts (CI `embedding-parity` job) |
+
+### Changes from the original plan
+
+- **PDF only.** The BCN PDF had everything needed, so there's no HTML parser (AngleSharp dropped).
+- **Real BCN formats handled.** Ordinals like `Art. 7.o` / `Art. 1o`, headers without a separator, `145-A`, `23 Bis`, `152 quáter O bis`, transitory articles restarting at 1, repealed articles (`DEROGADO`), and margin notes (dropped by position on the page).
+- **Headings must stand alone on their line,** so wrapped references like *"Título II del Libro I del presente Código."* don't change the structure.
+- **Chunk size is measured in words:** 350 words (about 455 tokens) with 40 words of overlap, split on sentence boundaries.
+- **Every chunk starts with a context line** such as `Código del Trabajo, Art. 159 (Libro I, Título V)`, which helps keyword and vector search.
+- **Schema additions:** `chunk_index`, `content_hash`, a unique index on `documents.source_url` (migration 002), and a `schema_migrations` table kept by the migration runner.
+- **Model size:** the official fp32 ONNX export is ~470 MB, not ~120 MB. An int8 copy can be considered in Stage 7 (ADR 0003).
+- **Embedder verification:** a CI job downloads the model and compares the C# tokenizer and pooling with Hugging Face's reference on every pull request.
 
 ---
 
