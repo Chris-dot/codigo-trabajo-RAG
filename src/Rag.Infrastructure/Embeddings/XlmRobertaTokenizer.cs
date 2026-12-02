@@ -22,7 +22,8 @@ internal sealed class XlmRobertaTokenizer
     public XlmRobertaTokenizer(string sentencePieceModelPath)
     {
         using var stream = File.OpenRead(sentencePieceModelPath);
-        _sentencePiece = SentencePieceTokenizer.Create(stream, addBeginOfSentence: false, addEndOfSentence: false);
+        // No BOS/EOS from SentencePiece: XLM-R adds its own <s> and </s>, with different ids (see Encode).
+        _sentencePiece = SentencePieceTokenizer.Create(stream, false, false);
     }
 
     /// <summary>Encodes text as <c>&lt;s&gt; tokens &lt;/s&gt;</c>, truncated to <paramref name="maxTokens"/> ids in total.</summary>
