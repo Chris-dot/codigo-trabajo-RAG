@@ -4,6 +4,8 @@ namespace Rag.Core.Models;
 public sealed record ChunkMetadata(
     string? Libro,
     string? Titulo,
+    string? Capitulo,
+    string? Parrafo,
     string? Articulo,
     int? Pagina,
     string? SourceUrl);

@@ -3,6 +3,7 @@
     <Project Path="src/Rag.Api/Rag.Api.csproj" />
     <Project Path="src/Rag.Core/Rag.Core.csproj" />
     <Project Path="src/Rag.Infrastructure/Rag.Infrastructure.csproj" />
+    <Project Path="src/Rag.Ingestion.Cli/Rag.Ingestion.Cli.csproj" />
     <Project Path="src/Rag.Ingestion/Rag.Ingestion.csproj" />
   </Folder>
   <Folder Name="/tests/">
