@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Stage 1: parsing (PdfPig / AngleSharp) and article-aware chunking live here. -->
+  <ItemGroup>
+    <PackageReference Include="PdfPig" Version="0.1.9" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Rag.Core\Rag.Core.csproj" />

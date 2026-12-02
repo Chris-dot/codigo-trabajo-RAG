@@ -483,3 +483,9 @@ $RECYCLE.BIN/
 
 # Local environment overrides
 .env
+
+# Source documents and generated ingestion output
+data/raw/*
+data/out/*
+!data/raw/.gitkeep
+!data/out/.gitkeep
