@@ -91,4 +91,14 @@ public class ArticleChunkerTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => ArticleChunker.Chunk([], options));
     }
+
+    [Theory]
+    [InlineData("DEROGADO")]
+    [InlineData("Derogado.")]
+    public void Repealed_articles_are_skipped(string text)
+    {
+        var chunks = ArticleChunker.Chunk([new ParsedArticle("64 bis", text, StructurePath.Root, 45)]);
+
+        Assert.Empty(chunks);
+    }
 }

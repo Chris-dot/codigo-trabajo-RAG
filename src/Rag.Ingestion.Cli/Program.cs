@@ -64,7 +64,7 @@ Console.WriteLine($"""
     Pages:               {pages}
     Lines (raw/cleaned): {rawLines.Count} / {lines.Count}
     Margin words dropped: {extractor.DroppedMarginWords}
-    Articles:            {articles.Count} ({articles.Count(a => a.Number.EndsWith("transitorio", StringComparison.Ordinal))} transitory)
+    Articles:            {articles.Count} ({articles.Count(a => a.Number.EndsWith("transitorio", StringComparison.Ordinal))} transitory, {articles.Count(ArticleChunker.IsRepealed)} repealed and skipped)
     Chunks:              {chunks.Count}
     Words per chunk:     min {Stat(wordCounts.DefaultIfEmpty().Min())}, avg {Stat(wordCounts.DefaultIfEmpty().Average())}, max {Stat(wordCounts.DefaultIfEmpty().Max())}
     Output:              {Path.GetFullPath(options.OutputPath)}
@@ -78,7 +78,7 @@ static string Stat(double value) => value.ToString("0", CultureInfo.InvariantCul
 static void PrintSpotChecks(IReadOnlyList<ParsedArticle> articles)
 {
     // Articles used in the golden set: quick visual check that numbering and structure look right.
-    string[] spotChecks = ["1", "22", "67", "159", "161"];
+    string[] spotChecks = ["1", "22", "67", "145-A", "152 quáter O bis", "159", "161", "1 transitorio"];
     Console.WriteLine("Spot checks:");
     foreach (var number in spotChecks)
     {

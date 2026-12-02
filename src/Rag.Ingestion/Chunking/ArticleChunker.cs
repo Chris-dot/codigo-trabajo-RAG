@@ -23,7 +23,7 @@ public static partial class ArticleChunker
         var chunks = new List<ChunkDraft>();
         foreach (var article in articles)
         {
-            if (string.IsNullOrWhiteSpace(article.Text))
+            if (string.IsNullOrWhiteSpace(article.Text) || IsRepealed(article))
             {
                 continue;
             }
@@ -48,6 +48,10 @@ public static partial class ArticleChunker
 
         return chunks;
     }
+
+    /// <summary>Repealed articles ("Art. 64 Bis. DEROGADO") stay numbered in the code but have no content to retrieve.</summary>
+    public static bool IsRepealed(ParsedArticle article) =>
+        CountWords(article.Text) <= 3 && Repealed().IsMatch(article.Text);
 
     public static string Sha256(string content) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
@@ -154,6 +158,9 @@ public static partial class ArticleChunker
 
     public static int CountWords(string text) =>
         text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+
+    [GeneratedRegex(@"^derogad[oa]\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Repealed();
 
     // Split after ". " or "; " when the next character starts a new sentence or list item.
     [GeneratedRegex(@"(?<=[.;:])\s+(?=[A-ZÁÉÍÓÚÑ0-9]|[a-z]\))", RegexOptions.CultureInvariant)]

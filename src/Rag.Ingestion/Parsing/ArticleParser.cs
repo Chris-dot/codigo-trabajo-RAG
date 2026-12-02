@@ -43,6 +43,9 @@ public static partial class ArticleParser
         var lastPermanentNumber = 0;
         var lastTransitoryNumber = 0;
 
+        // After "ARTICULOS TRANSITORIOS", numbering restarts at 1 and every article is transitory.
+        var inTransitorySection = false;
+
         void FlushArticle()
         {
             if (number is not null)
@@ -85,21 +88,18 @@ public static partial class ArticleParser
                 continue;
             }
 
-            if (TryMatchHeading(text, out var level, out var label, out var inlineName))
+            if (TryMatchHeading(text, out var level, out var label, out var isTransitorySection))
             {
                 FlushArticle();
                 FlushHeading();
                 pendingHeading = level;
                 pendingLabel = label;
-                if (inlineName.Length > 0)
-                {
-                    pendingName.Add(inlineName);
-                }
-
+                inTransitorySection |= isTransitorySection;
                 continue;
             }
 
-            if (TryMatchArticle(text, out var header) && IsPlausibleNext(header, lastPermanentNumber, lastTransitoryNumber))
+            if (TryMatchArticle(text, inTransitorySection, out var header)
+                && IsPlausibleNext(header, lastPermanentNumber, lastTransitoryNumber))
             {
                 FlushArticle();
                 FlushHeading();
@@ -169,13 +169,17 @@ public static partial class ArticleParser
         }
     }
 
-    private static bool TryMatchHeading(string text, out HeadingLevel level, out string label, out string inlineName)
+    /// <summary>
+    /// Headings stand alone on their line ("LIBRO I", "Título I", "Capítulo VII", "Párrafo 1º");
+    /// their name follows on the next lines. Requiring the whole line to be the label keeps
+    /// wrapped cross-references like "Título II del Libro I del presente Código." out.
+    /// </summary>
+    private static bool TryMatchHeading(string text, out HeadingLevel level, out string label, out bool isTransitorySection)
     {
         level = default;
         label = string.Empty;
-        inlineName = string.Empty;
+        isTransitorySection = false;
 
-        // Headings start with a capital letter; wrapped body lines like "título II de este libro" do not.
         if (!char.IsUpper(text[0]))
         {
             return false;
@@ -186,6 +190,7 @@ public static partial class ArticleParser
         {
             level = HeadingLevel.Libro;
             label = text.ToUpperInvariant();
+            isTransitorySection = true;
             return true;
         }
 
@@ -207,7 +212,6 @@ public static partial class ArticleParser
 
             level = headingLevel;
             label = $"{kind} {match.Groups["n"].Value.ToUpperInvariant()}";
-            inlineName = match.Groups["name"].Value.Trim(' ', '.', '-', '–');
             return true;
         }
 
@@ -216,7 +220,7 @@ public static partial class ArticleParser
 
     private sealed record ArticleHeader(string Id, int BaseNumber, bool Transitory, string Rest);
 
-    private static bool TryMatchArticle(string text, out ArticleHeader header)
+    private static bool TryMatchArticle(string text, bool inTransitorySection, out ArticleHeader header)
     {
         header = null!;
         var match = ArticleHeading().Match(text);
@@ -226,21 +230,18 @@ public static partial class ArticleParser
         }
 
         var baseNumber = int.Parse(match.Groups["num"].Value, CultureInfo.InvariantCulture);
-        var suffix = match.Groups["suffix"].Value.ToLowerInvariant().Replace("quater", "quáter", StringComparison.Ordinal);
-        var letter = match.Groups["letter"].Value;
-        var transitory = match.Groups["trans"].Success;
+        var transitory = inTransitorySection || match.Groups["trans"].Success;
 
+        // "145-A", "23 bis", "152 quáter G", "152 quáter O bis", "1 transitorio"
         var id = new StringBuilder().Append(baseNumber.ToString(CultureInfo.InvariantCulture));
-        if (suffix.Length > 0)
+        if (match.Groups["hletter"].Success)
         {
-            id.Append(' ').Append(suffix);
+            id.Append('-').Append(match.Groups["hletter"].Value);
         }
 
-        if (letter.Length > 0)
-        {
-            id.Append(' ').Append(letter);
-        }
-
+        AppendPart(id, NormalizeSuffix(match.Groups["suffix"].Value));
+        AppendPart(id, match.Groups["letter"].Value);
+        AppendPart(id, NormalizeSuffix(match.Groups["suffix2"].Value));
         if (transitory)
         {
             id.Append(" transitorio");
@@ -249,6 +250,17 @@ public static partial class ArticleParser
         header = new ArticleHeader(id.ToString(), baseNumber, transitory, match.Groups["rest"].Value.Trim());
         return true;
     }
+
+    private static void AppendPart(StringBuilder id, string part)
+    {
+        if (part.Length > 0)
+        {
+            id.Append(' ').Append(part);
+        }
+    }
+
+    private static string NormalizeSuffix(string suffix) =>
+        suffix.ToLowerInvariant().Replace("quater", "quáter", StringComparison.Ordinal);
 
     /// <summary>
     /// Article numbers never go backwards within the permanent or the transitory articles,
@@ -260,21 +272,34 @@ public static partial class ArticleParser
     [GeneratedRegex(@"^(ART[IÍ]CULOS|DISPOSICIONES)\s+TRANSITORI(OS|AS)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TransitorySection();
 
-    [GeneratedRegex(@"^LIBRO\s+(?<n>[IVXL]+)\b\s*(?<name>.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^LIBRO\s+(?<n>[IVXL]+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LibroHeading();
 
-    [GeneratedRegex(@"^T[IÍ]TULO\s+(?<n>PRELIMINAR|FINAL|[IVXL]+)\b\s*(?<name>.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^T[IÍ]TULO\s+(?<n>PRELIMINAR|FINAL|[IVXL]+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TituloHeading();
 
-    [GeneratedRegex(@"^CAP[IÍ]TULO\s+(?<n>[IVXL]+)\b\s*(?<name>.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^CAP[IÍ]TULO\s+(?<n>[IVXL]+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CapituloHeading();
 
-    [GeneratedRegex(@"^P[AÁ]RRAFO\s+(?<n>\d+)\s*[°º]?\s*(?<name>.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^P[AÁ]RRAFO\s+(?:(?<n>\d+)\s*[°º]?|(?<n>[IVXL]+))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ParrafoHeading();
 
-    // "Art. 1°.", "Art. 159.-", "Artículo 152 quáter G.-", "Art. 2 bis.-", "Artículo 1° transitorio.-"
+    // Formats found in the BCN PDF:
+    //   "Art. 1°.", "Art. 7.o Contrato", "Art. 1o Las", "Art. 159.-", "Art. 18 Otórgase" (no separator),
+    //   "Artículo 145-A.-", "Art. 23 Bis.", "Artículo 152 quáter G.-", "Artículo 152 quáter O bis.-",
+    //   "Artículo 1° transitorio.-"
+    // The text after the header must start with a capital, digit or quote, so wrapped
+    // cross-references ("Art. 22 del presente Código") are not taken as headers.
     [GeneratedRegex(
-        @"^(?:Art\.|Art[ií]culo|ART[IÍ]CULO)\s*(?<num>\d+)\s*[°º]?\s*(?<suffix>bis|ter|qu[aá]ter|quinquies|sexies|septies|octies|nonies|decies)?\s*(?<letter>[A-Z](?=[\s.\-–]))?\s*(?<trans>transitorio)?\s*(?:\.\s*-|-|–|\.)\s*(?<rest>.*)$",
+        @"^(?:Art\.|Art[ií]culo|ART[IÍ]CULO)\s*(?<num>\d+)"
+        + @"(?:\s*\.\s*[oº°](?=[\s.\-–]|$)|\s*[oº°](?=[\s.\-–]|$))?"
+        + @"(?:\s*-\s*(?<hletter>[A-ZÑ])(?=[\s.\-–]|$))?"
+        + @"(?:\s+(?<suffix>(?i:bis|ter|qu[aá]ter|quinquies|sexies|septies|octies|nonies|decies)))?"
+        + @"(?:\s+(?<letter>[A-ZÑ])(?=[\s.\-–]|$))?"
+        + @"(?:\s+(?<suffix2>(?i:bis|ter|qu[aá]ter)))?"
+        + @"(?:\s+(?<trans>transitorio))?"
+        + @"\s*(?:\.\s*-|-|–|\.)?"
+        + @"(?:\s+|$)(?<rest>(?:[A-ZÁÉÍÓÚÑ0-9""“(¿].*)?)$",
         RegexOptions.CultureInvariant)]
     private static partial Regex ArticleHeading();
 }
