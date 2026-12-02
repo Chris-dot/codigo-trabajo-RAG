@@ -9,6 +9,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Rag.Evals/Rag.Evals.csproj" />
     <Project Path="tests/Rag.IntegrationTests/Rag.IntegrationTests.csproj" />
+    <Project Path="tests/Rag.ModelTests/Rag.ModelTests.csproj" />
     <Project Path="tests/Rag.UnitTests/Rag.UnitTests.csproj" />
   </Folder>
 </Solution>

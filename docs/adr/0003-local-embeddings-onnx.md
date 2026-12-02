@@ -16,6 +16,6 @@ Use `multilingual-e5-small` (384 dimensions) exported to ONNX and run it inside 
 - ✅ No cost, no rate limits, no external dependency for embeddings.
 - ✅ Deterministic embeddings, so the retrieval evaluation can run on every pull request.
 - ✅ Good multilingual quality for its size.
-- ❌ Larger container image (~120 MB model) and higher memory use.
+- ❌ Larger container image and higher memory use: the official fp32 export is ~470 MB. An int8-quantized copy (~120 MB) can be produced at image build time in Stage 7, if retrieval quality holds up in the evals.
 - ❌ Embedding runs on CPU, so bulk ingestion is slower than a GPU-backed API.
-- ❌ The tokenizer must be wired up in .NET to match the model exactly.
+- ❌ The tokenizer must be wired up in .NET to match the model exactly. A CI job (`embedding-parity`) compares token ids and embeddings with Hugging Face's reference implementation on every pull request.

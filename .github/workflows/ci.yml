@@ -37,3 +37,38 @@ jobs:
 
       - name: Build API image
         run: docker build -f src/Rag.Api/Dockerfile -t rag-api:ci .
+
+  # The C# embedder re-implements XLM-R tokenization and mean pooling. This job checks it
+  # against Hugging Face's reference implementation on the real model (downloaded and cached).
+  embedding-parity:
+    runs-on: ubuntu-latest
+    env:
+      RAG_MODEL_DIR: ${{ github.workspace }}/models/multilingual-e5-small
+      RAG_EMBEDDING_REFERENCE: ${{ github.workspace }}/models/reference.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache embedding model
+        uses: actions/cache@v4
+        with:
+          path: models/multilingual-e5-small
+          key: multilingual-e5-small-onnx-v1
+
+      - name: Download model
+        run: ./scripts/download-model.sh "$RAG_MODEL_DIR"
+
+      - name: Generate Hugging Face reference
+        run: |
+          pip install --quiet "transformers[sentencepiece]" onnxruntime numpy
+          python tools/embedding_reference.py "$RAG_MODEL_DIR" "$RAG_EMBEDDING_REFERENCE"
+
+      - name: Compare C# embedder with reference
+        run: dotnet test tests/Rag.ModelTests -c Release --logger "console;verbosity=normal"

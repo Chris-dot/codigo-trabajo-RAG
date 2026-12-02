@@ -33,7 +33,21 @@ dotnet run --project tests/Rag.Evals     # validates the golden set
 dotnet user-secrets --project src/Rag.Api set "ConnectionStrings:Postgres" "<supabase-or-neon-connection-string>"
 ```
 
-The database schema is in `db/migrations/`. Docker applies it automatically on the first start; run it by hand on Supabase / Neon. To re-run it locally, reset the volume with `docker compose down -v`.
+The database schema is in `db/migrations/`. Docker applies it on the first start, and `rag-ingest migrate` (or `ingest`) applies any pending migration to any database, Supabase / Neon included.
+
+### Load the Código del Trabajo
+
+```bash
+# 1. Source PDF: see data/README.md (save as data/raw/codigo-del-trabajo.pdf)
+# 2. Embedding model, ~475 MB, once:
+powershell -ExecutionPolicy Bypass -File scripts/download-model.ps1   # Windows
+./scripts/download-model.sh                                            # macOS / Linux
+# 3. Parse, chunk, embed and store (unchanged chunks are skipped on later runs):
+docker compose up -d db
+dotnet run --project src/Rag.Ingestion.Cli -c Release -- ingest data/raw/codigo-del-trabajo.pdf
+```
+
+Use `--connection "<connection string>"` or the `RAG_CONNECTION_STRING` variable to load a cloud database instead of the local one.
 
 ---
 
@@ -114,15 +128,15 @@ docs/adr/                # Architecture decision records
 ## Stage 1: Document Ingestion
 
 
-- [ ] **Get the corpus:** download the Código del Trabajo from BCN (Biblioteca del Congreso Nacional) as PDF or HTML.
-- [ ] **Parse it into clean text:** PdfPig for PDFs, AngleSharp for HTML. Strip headers, footers and page numbers.
-- [ ] **Split by structure:**
+- [x] **Get the corpus:** download the Código del Trabajo from BCN (Biblioteca del Congreso Nacional) as PDF or HTML.
+- [x] **Parse it into clean text:** PdfPig for PDFs (the BCN PDF was enough; no HTML parser needed). Strip headers, footers and page numbers.
+- [x] **Split by structure:**
   - One chunk per *artículo*.
   - Split long articles into pieces of ~400–500 tokens with ~50 tokens of overlap.
   - Keep metadata with each chunk: `libro`, `título`, `artículo`, `página`, `source_url`.
-- [ ] **Embedding model:** `multilingual-e5-small` exported to ONNX, run with `Microsoft.ML.OnnxRuntime` behind an `IEmbedder` interface.
+- [x] **Embedding model:** `multilingual-e5-small` exported to ONNX, run with `Microsoft.ML.OnnxRuntime` behind an `IEmbedder` interface.
   - Prefix documents with `"passage: "` and questions with `"query: "`.
-- [ ] **Create the schema:**
+- [x] **Create the schema:**
 
 ```sql
 create extension if not exists vector;
@@ -148,7 +162,7 @@ create index on chunks using hnsw (embedding vector_cosine_ops);
 create index on chunks using gin (tsv);
 ```
 
-- [ ] **Make ingestion repeatable:** hash each chunk's content and skip unchanged chunks on re-runs.
+- [x] **Make ingestion repeatable:** hash each chunk's content and skip unchanged chunks on re-runs.
 
 ✅ **Done when:** one CLI command loads the whole Código into Postgres, and running it again changes nothing.
 

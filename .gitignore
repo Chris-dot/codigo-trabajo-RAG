@@ -489,3 +489,6 @@ data/raw/*
 data/out/*
 !data/raw/.gitkeep
 !data/out/.gitkeep
+
+# Embedding model files (downloaded by scripts/download-model.*)
+models/
