@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
+using Rag.Core.Abstractions;
+using Rag.Infrastructure.Embeddings;
 using Rag.Infrastructure.Health;
+using Rag.Infrastructure.Persistence;
 
 namespace Rag.Infrastructure;
 
@@ -22,8 +24,19 @@ public static class DependencyInjection
                     "Set it in appsettings.Development.json, user-secrets, or the " +
                     $"ConnectionStrings__{PostgresConnectionStringName} environment variable.");
 
-            return NpgsqlDataSource.Create(connectionString);
+            return RagDataSource.Create(connectionString);
         });
+
+        services.AddSingleton<IChunkStore, PostgresChunkStore>();
+        services.AddSingleton<DatabaseMigrator>();
+
+        // The ONNX model loads on first use (about 0.5 GB), so only resolve it where embeddings are needed.
+        services.AddSingleton(new E5EmbedderOptions
+        {
+            ModelDirectory = configuration[$"{E5EmbedderOptions.SectionName}:ModelDirectory"]
+                ?? new E5EmbedderOptions().ModelDirectory,
+        });
+        services.AddSingleton<IEmbedder>(sp => new E5OnnxEmbedder(sp.GetRequiredService<E5EmbedderOptions>()));
 
         services.AddHealthChecks()
             .AddCheck<PostgresHealthCheck>("postgres", tags: [HealthTags.Ready]);

@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Rag.Infrastructure\Rag.Infrastructure.csproj" />
     <ProjectReference Include="..\Rag.Ingestion\Rag.Ingestion.csproj" />
   </ItemGroup>
 
