@@ -12,7 +12,7 @@ public sealed record RetrievalOptions
     public double VectorWeight { get; init; } = 1.0;
 
     /// <summary>
-    /// Weight of the keyword (BM25) list in the fusion. 0.5 gave the best MRR and Recall@1 on the
+    /// Weight of the keyword (BM25) list in the fusion. 0.5 gave the best Recall@1 and MRR on the
     /// golden set (ADR 0004); 1.0 let common-word matches push good vector results down.
     /// </summary>
     public double KeywordWeight { get; init; } = 0.5;

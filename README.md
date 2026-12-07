@@ -11,7 +11,7 @@ A production-grade Retrieval-Augmented Generation (RAG) application that answers
 |---|---|---|
 | 0. Foundation | ✅ Done (cloud accounts and branch protection pending) | `docker compose up` serves `/health` and `/health/ready` (Postgres + pgvector); CI on every PR |
 | 1. Document Ingestion | ✅ Done ([#5](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/5), [#6](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/6)) | 309-page BCN PDF → **732 articles** (23 transitory, 18 repealed skipped) → **792 chunks** embedded and stored in 1:26 on CPU; a second run embeds **0** |
-| 2. Retrieval and Evaluation | ✅ Done ([#9](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/9), [#10](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/10)) | Hybrid search (vector + BM25 + article lookup): right article **first in 52%** of 45 golden questions vs 34% for vector alone; Recall@5 0.700, MRR 0.622; measured on every PR |
+| 2. Retrieval and Evaluation | ✅ Done ([#9](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/9), [#10](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/10)) | Hybrid search (vector + BM25 + article lookup) on 45 golden questions: Recall@1 **0.544** vs 0.344 for vector alone, MRR 0.637, Recall@5 0.700; measured on every PR |
 | 3. Answer Generation | ⏭️ Next | |
 | 4. Production-Grade API | Pending | |
 | 5. Frontend | Pending | |
@@ -212,10 +212,10 @@ infra/                    # Bicep (Stage 7)
 | vector | 0.344 | 0.633 | **0.733** | **0.822** | 0.534 |
 | keyword, first version (`ts_rank_cd`) | 0.233 | 0.289 | 0.322 | 0.500 | 0.299 |
 | keyword (BM25) | 0.344 | 0.522 | 0.589 | 0.611 | 0.471 |
-| **hybrid (default: BM25, keyword weight 0.5, article lookup)** | **0.522** | **0.667** | 0.700 | 0.800 | **0.622** |
+| **hybrid (default: BM25, keyword weight 0.5, article lookup)** | **0.544** | **0.667** | 0.700 | 0.800 | **0.637** |
 
 - **BM25 nearly doubled keyword search** (Recall@5 0.322 → 0.589).
-- **Hybrid puts the right article first in 52% of questions**, vs 34% with vector search alone.
+- **Hybrid ranks the right article first far more often:** Recall@1 0.544 vs 0.344 with vector search alone, and MRR 0.637 vs 0.534.
 - **Remaining misses are mostly vocabulary gaps:** people say *vacaciones*, *horas extra*, *almorzar*; the law says *feriado*, *horas extraordinarias*, *colación*. Planned fix: query rewriting with the LLM in Stage 3, measured with the same eval.
 - **Caveats:** 45 questions is small (one question = 2.2 points of recall), and the weight was chosen on the same set. A held-out set of new questions should confirm it.
 
