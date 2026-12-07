@@ -9,7 +9,7 @@ A production-grade Retrieval-Augmented Generation (RAG) application that answers
 
 | Stage | Status | Result |
 |---|---|---|
-| 0. Foundation | ✅ Done (cloud accounts and branch protection pending) | `docker compose up` serves `/health` and `/health/ready` (Postgres + pgvector); CI on every PR |
+| 0. Foundation | ✅ Done (cloud accounts pending) | `docker compose up` serves `/health` and `/health/ready` (Postgres + pgvector); CI on every PR |
 | 1. Document Ingestion | ✅ Done ([#5](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/5), [#6](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/6)) | 309-page BCN PDF → **732 articles** (23 transitory, 18 repealed skipped) → **792 chunks** embedded and stored in 1:26 on CPU; a second run embeds **0** |
 | 2. Retrieval and Evaluation | ⏭️ Next | |
 | 3. Answer Generation | Pending | |
@@ -137,7 +137,7 @@ infra/                    # Bicep (Stage 7)
 
 
 - [x] Create the repo ([Chris-dot/codigo-trabajo-RAG](https://github.com/Chris-dot/codigo-trabajo-RAG)); all changes go through pull requests with CI.
-- [ ] Protect `main`: the "ProtectedBranch" ruleset exists but is **disabled** and targets no branch. Enable it for `main`, require a pull request, and require the `build-and-test`, `docker-build` and `embedding-parity` checks.
+- [x] Protect `main`: the "ProtectedBranch" ruleset blocks deletion and force pushes, requires a pull request, and requires the `build-and-test`, `docker-build` and `embedding-parity` checks.
 - [x] Set up the solution layout shown above.
 - [x] Add `docker-compose.yml` with `pgvector/pgvector:pg16` + the API, so `docker compose up` runs everything.
 - [ ] Create accounts: Groq, Google AI Studio (Gemini), Supabase or Neon, Azure.

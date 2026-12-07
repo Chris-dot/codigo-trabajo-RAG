@@ -7,6 +7,12 @@ updates:
     groups:
       nuget:
         patterns: ["*"]
+    ignore:
+      # ASP.NET Core packages must match the .NET 10 runtime; major versions arrive with the next .NET release.
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -17,3 +23,7 @@ updates:
     directory: /src/Rag.Api
     schedule:
       interval: weekly
+    ignore:
+      # The project targets .NET 10 (LTS). Moving to a new major version is a deliberate upgrade, not a bump.
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
