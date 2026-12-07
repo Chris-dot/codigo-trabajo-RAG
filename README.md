@@ -2,7 +2,7 @@
 
 A production-grade Retrieval-Augmented Generation (RAG) application that answers questions about the Chilean Código del Trabajo, with cited sources. It runs at **$0/month**.
 
-> **Status:** Stages 0–1 done ✅ · Next: Stage 2 (Retrieval and Evaluation)
+> **Status:** Stages 0–2 done ✅ · Next: Stage 3 (Answer Generation)
 > **Goal:** A portfolio project that looks and behaves like production software. Free tiers only, nothing to pay for maintenance.
 
 ## Progress
@@ -11,12 +11,12 @@ A production-grade Retrieval-Augmented Generation (RAG) application that answers
 |---|---|---|
 | 0. Foundation | ✅ Done (cloud accounts and branch protection pending) | `docker compose up` serves `/health` and `/health/ready` (Postgres + pgvector); CI on every PR |
 | 1. Document Ingestion | ✅ Done ([#5](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/5), [#6](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/6)) | 309-page BCN PDF → **732 articles** (23 transitory, 18 repealed skipped) → **792 chunks** embedded and stored in 1:26 on CPU; a second run embeds **0** |
-| 2. Retrieval and Evaluation | ⏭️ Next | |
-| 3. Answer Generation | Pending | |
+| 2. Retrieval and Evaluation | ✅ Done ([#9](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/9), [#10](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/10)) | Hybrid search (vector + BM25 + article lookup): right article **first in 52%** of 45 golden questions vs 34% for vector alone; Recall@5 0.700, MRR 0.622; measured on every PR |
+| 3. Answer Generation | ⏭️ Next | |
 | 4. Production-Grade API | Pending | |
 | 5. Frontend | Pending | |
 | 6. Observability | Pending | |
-| 7. Infrastructure and CI/CD | Partly done: CI (build, tests, Docker image, embedding parity) and Dependabot | |
+| 7. Infrastructure and CI/CD | Partly done: CI (build, tests, Docker image, embedding parity, retrieval eval) and Dependabot | |
 | 8. Presentation | Pending | |
 
 ---
@@ -194,20 +194,36 @@ infra/                    # Bicep (Stage 7)
 
 ## Stage 2: Retrieval and Evaluation
 
+- [x] **Vector search:** top 20 chunks by cosine distance (pgvector, HNSW index).
+- [x] **Keyword search:** top 20 chunks by **BM25** computed in SQL over the Spanish `tsvector` column. Plain `ts_rank` was measured first and replaced (see ADR 0004).
+- [x] **Merge with Reciprocal Rank Fusion (RRF):** `score = Σ weight / (60 + rank)`, keyword weight **0.5**.
+- [x] **Exact article lookup:** questions naming an article ("artículo 22", "art. 152 quáter O bis") get it first.
+- [x] **Write the golden set first, before tuning anything:** [`tests/Rag.Evals/golden.json`](tests/Rag.Evals/golden.json), 45 questions (40 in everyday wording, 5 naming the article or legal term), each listing the article(s) that answer it.
+- [x] **Build an eval runner** (`rag-evals run`) that measures Recall@1/3/5/10 and MRR@10 for vector-only, keyword-only and hybrid variants.
+- [x] The eval runs on **every PR** (CI `retrieval-eval` job) from a committed copy of the cleaned text, and fails if Recall@5 drops below 0.65.
+- [x] **Record the results** below and in [ADR 0004](docs/adr/0004-hybrid-retrieval-bm25-weighted-rrf.md).
 
-- [ ] **Vector search:** top 20 chunks by cosine distance.
-- [ ] **Keyword search:** top 20 chunks by `ts_rank` using `websearch_to_tsquery('spanish', ...)`. This catches exact terms like *"artículo 159"* or *"finiquito"*.
-- [ ] **Merge with Reciprocal Rank Fusion (RRF):** `score = Σ 1 / (60 + rank)` and keep the top 5–8.
-- [ ] **Write the golden set first, before tuning anything:** `evals/golden.json` with ~30 questions, each listing the article(s) that answer it.
-  - Example: *"¿Cuántos días de vacaciones me corresponden?"* → **Art. 67**
-- [ ] **Build an eval runner** that measures **Recall@5** and **MRR** for:
-  - [ ] Vector-only
-  - [ ] Keyword-only
-  - [ ] Hybrid (RRF)
-- [ ] Embeddings run locally, so this eval is deterministic and free and can run on **every PR**.
-- [ ] **Record the results** in the README (e.g. *"Hybrid: Recall@5 0.87 vs vector-only 0.71"*).
+✅ **Done when:** the eval prints a metrics table, and hybrid beats both single methods. **Partly met:** hybrid beats both at Recall@1, Recall@3 and MRR, but vector alone is still slightly ahead at Recall@5 and Recall@10.
 
-✅ **Done when:** `dotnet run --project tests/Rag.Evals` prints a metrics table, and hybrid beats both single methods.
+### Results (45 questions)
+
+| Method | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR@10 |
+|---|---|---|---|---|---|
+| vector | 0.344 | 0.633 | **0.733** | **0.822** | 0.534 |
+| keyword, first version (`ts_rank_cd`) | 0.233 | 0.289 | 0.322 | 0.500 | 0.299 |
+| keyword (BM25) | 0.344 | 0.522 | 0.589 | 0.611 | 0.471 |
+| **hybrid (default: BM25, keyword weight 0.5, article lookup)** | **0.522** | **0.667** | 0.700 | 0.800 | **0.622** |
+
+- **BM25 nearly doubled keyword search** (Recall@5 0.322 → 0.589).
+- **Hybrid puts the right article first in 52% of questions**, vs 34% with vector search alone.
+- **Remaining misses are mostly vocabulary gaps:** people say *vacaciones*, *horas extra*, *almorzar*; the law says *feriado*, *horas extraordinarias*, *colación*. Planned fix: query rewriting with the LLM in Stage 3, measured with the same eval.
+- **Caveats:** 45 questions is small (one question = 2.2 points of recall), and the weight was chosen on the same set. A held-out set of new questions should confirm it.
+
+Run it locally after `rag-ingest ingest`:
+
+```bash
+dotnet run --project tests/Rag.Evals -c Release -- run
+```
 
 ---
 

@@ -7,5 +7,6 @@ Short records of the decisions that shape this project: the context, what was de
 | [0001](0001-dotnet-backend.md) | Build the backend in .NET | Accepted |
 | [0002](0002-pgvector-for-vector-storage.md) | Use Postgres + pgvector instead of a dedicated vector database | Accepted |
 | [0003](0003-local-embeddings-onnx.md) | Run embeddings in-process with ONNX Runtime | Accepted |
+| [0004](0004-hybrid-retrieval-bm25-weighted-rrf.md) | Hybrid retrieval: BM25 in Postgres, weighted RRF, exact article lookup | Accepted |
 
 New ADRs: copy the format below, use the next number, and never rewrite an accepted ADR. Supersede it with a new one.

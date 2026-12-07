@@ -11,8 +11,11 @@ public sealed record RetrievalOptions
     /// <summary>Weight of the vector list in the fusion.</summary>
     public double VectorWeight { get; init; } = 1.0;
 
-    /// <summary>Weight of the keyword (BM25) list in the fusion.</summary>
-    public double KeywordWeight { get; init; } = 1.0;
+    /// <summary>
+    /// Weight of the keyword (BM25) list in the fusion. 0.5 gave the best MRR and Recall@1 on the
+    /// golden set (ADR 0004); 1.0 let common-word matches push good vector results down.
+    /// </summary>
+    public double KeywordWeight { get; init; } = 0.5;
 
     /// <summary>When the question names an article ("artículo 22"), return that article first.</summary>
     public bool UseArticleLookup { get; init; } = true;

@@ -71,7 +71,7 @@ EvalConfig[] configs =
     new("hybrid, keyword weight 1.0", RetrievalMode.Hybrid, noLookup with { KeywordWeight = 1.0 }),
     new("hybrid, keyword weight 0.5", RetrievalMode.Hybrid, noLookup with { KeywordWeight = 0.5 }),
     new("hybrid, keyword weight 0.25", RetrievalMode.Hybrid, noLookup with { KeywordWeight = 0.25 }),
-    new("hybrid + article lookup (default)", RetrievalMode.Hybrid, defaults, IsDefault: true),
+    new($"hybrid, keyword weight {defaults.KeywordWeight:0.##} + article lookup (default)", RetrievalMode.Hybrid, defaults, IsDefault: true),
 ];
 
 var results = new List<MethodResult>();

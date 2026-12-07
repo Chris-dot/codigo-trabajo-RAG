@@ -114,7 +114,9 @@ jobs:
         run: dotnet run --project src/Rag.Ingestion.Cli -c Release -- ingest tests/Rag.Evals/corpus/codigo-del-trabajo.lines.txt --model-dir "$MODEL_DIR"
 
       - name: Evaluate retrieval
-        run: dotnet run --project tests/Rag.Evals -c Release -- run --model-dir "$MODEL_DIR" --output eval-results.json
+        # Baseline for the default configuration is Recall@5 0.700 (ADR 0004). Results are deterministic,
+        # so the margin only leaves room for deliberate trade-offs, e.g. better MRR for slightly lower recall.
+        run: dotnet run --project tests/Rag.Evals -c Release -- run --model-dir "$MODEL_DIR" --output eval-results.json --min-recall-at-5 0.65
 
       - name: Upload results
         if: always()
