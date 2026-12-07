@@ -1,18 +1,366 @@
 [
   {
+    "id": "q01",
     "question": "¿Cuántos días de vacaciones me corresponden al año?",
-    "expectedArticles": ["67"]
+    "expectedArticles": [
+      "67"
+    ],
+    "kind": "natural"
   },
   {
-    "question": "¿Cuál es la duración máxima de la jornada ordinaria de trabajo?",
-    "expectedArticles": ["22"]
+    "id": "q02",
+    "question": "Llevo más de diez años trabajando, ¿tengo derecho a más días de vacaciones?",
+    "expectedArticles": [
+      "68"
+    ],
+    "kind": "natural"
   },
   {
-    "question": "¿Cuáles son las causales de término del contrato de trabajo?",
-    "expectedArticles": ["159"]
+    "id": "q03",
+    "question": "¿Puedo dividir mis vacaciones en partes o tienen que ser seguidas?",
+    "expectedArticles": [
+      "70"
+    ],
+    "kind": "natural"
   },
   {
-    "question": "¿Me pueden despedir por necesidades de la empresa?",
-    "expectedArticles": ["161"]
+    "id": "q04",
+    "question": "Si renuncio, ¿me tienen que pagar las vacaciones que no alcancé a tomar?",
+    "expectedArticles": [
+      "73"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q05",
+    "question": "¿Cuántas horas a la semana puede durar mi jornada de trabajo?",
+    "expectedArticles": [
+      "22"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q06",
+    "question": "¿Cuál es el máximo de horas que me pueden hacer trabajar en un solo día?",
+    "expectedArticles": [
+      "28"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q07",
+    "question": "¿Cuántas horas extra puedo hacer al día?",
+    "expectedArticles": [
+      "31"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q08",
+    "question": "¿Con qué recargo me tienen que pagar las horas extras?",
+    "expectedArticles": [
+      "32"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q09",
+    "question": "¿Tengo derecho a un tiempo para almorzar durante la jornada?",
+    "expectedArticles": [
+      "34"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q10",
+    "question": "¿Qué se considera un contrato de jornada parcial?",
+    "expectedArticles": [
+      "40 bis"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q11",
+    "question": "Empecé a trabajar hace tres semanas y todavía no firmo contrato, ¿en cuánto plazo me lo tienen que hacer?",
+    "expectedArticles": [
+      "9"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q12",
+    "question": "¿Qué datos tiene que incluir obligatoriamente un contrato de trabajo?",
+    "expectedArticles": [
+      "10"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q13",
+    "question": "¿Me pueden cambiar de funciones o mandarme a trabajar a otro lugar?",
+    "expectedArticles": [
+      "12"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q14",
+    "question": "¿Desde qué edad puede trabajar un adolescente?",
+    "expectedArticles": [
+      "13"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q15",
+    "question": "¿La plata de la colación y la movilización cuenta como sueldo?",
+    "expectedArticles": [
+      "41"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q16",
+    "question": "¿Me pueden pagar un sueldo menor que el mínimo?",
+    "expectedArticles": [
+      "44"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q17",
+    "question": "¿Cada cuánto tiempo me tienen que pagar el sueldo?",
+    "expectedArticles": [
+      "55"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q18",
+    "question": "¿Qué descuentos me puede hacer el empleador en la liquidación de sueldo?",
+    "expectedArticles": [
+      "58"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q19",
+    "question": "¿Cómo se calcula la gratificación anual?",
+    "expectedArticles": [
+      "47",
+      "50"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q20",
+    "question": "¿Pueden pagarle menos a una mujer que a un hombre por hacer el mismo trabajo?",
+    "expectedArticles": [
+      "62 bis"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q21",
+    "question": "¿Cuántos días de permiso me dan si fallece mi hijo o mi pareja?",
+    "expectedArticles": [
+      "66"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q22",
+    "question": "¿Cuánto duran el prenatal y el postnatal?",
+    "expectedArticles": [
+      "195"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q23",
+    "question": "¿Cuántos días libres le corresponden al papá cuando nace su hijo?",
+    "expectedArticles": [
+      "195"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q24",
+    "question": "¿En qué consiste el permiso postnatal parental?",
+    "expectedArticles": [
+      "197 bis"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q25",
+    "question": "Estoy embarazada, ¿me pueden despedir?",
+    "expectedArticles": [
+      "201",
+      "174"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q26",
+    "question": "¿Con cuántas trabajadoras la empresa está obligada a tener sala cuna?",
+    "expectedArticles": [
+      "203"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q27",
+    "question": "¿Tengo derecho a tiempo durante la jornada para alimentar a mi guagua?",
+    "expectedArticles": [
+      "206"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q28",
+    "question": "¿En qué casos se termina un contrato de trabajo?",
+    "expectedArticles": [
+      "159"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q29",
+    "question": "¿Cuánto puede durar como máximo un contrato a plazo fijo?",
+    "expectedArticles": [
+      "159"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q30",
+    "question": "¿Por qué motivos me pueden despedir sin pagarme indemnización?",
+    "expectedArticles": [
+      "160"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q31",
+    "question": "Me despidieron diciendo que la empresa tenía que reducir personal, ¿es legal?",
+    "expectedArticles": [
+      "161"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q32",
+    "question": "¿Con cuánta anticipación me tienen que avisar que me van a despedir?",
+    "expectedArticles": [
+      "161",
+      "162"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q33",
+    "question": "¿Cuánto me corresponde de indemnización por los años que trabajé?",
+    "expectedArticles": [
+      "163"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q34",
+    "question": "Creo que mi despido fue injustificado, ¿cuánto tiempo tengo para demandar?",
+    "expectedArticles": [
+      "168"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q35",
+    "question": "Mi jefe no me paga las cotizaciones y me trata mal, ¿puedo renunciar y exigir indemnización?",
+    "expectedArticles": [
+      "171"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q36",
+    "question": "¿Qué requisitos tiene que cumplir el finiquito para que sea válido?",
+    "expectedArticles": [
+      "177"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q37",
+    "question": "Trabajo desde mi casa, ¿me pueden escribir del trabajo a cualquier hora?",
+    "expectedArticles": [
+      "152 quáter J"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q38",
+    "question": "¿Qué tiene que hacer el empleador si denuncio acoso laboral o sexual?",
+    "expectedArticles": [
+      "211-A"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q39",
+    "question": "¿Cuántas personas se necesitan para formar un sindicato en mi empresa?",
+    "expectedArticles": [
+      "227"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q40",
+    "question": "¿Después de cuánto tiempo prescriben mis derechos laborales?",
+    "expectedArticles": [
+      "510"
+    ],
+    "kind": "natural"
+  },
+  {
+    "id": "q41",
+    "question": "¿Qué es el trabajo en régimen de subcontratación?",
+    "expectedArticles": [
+      "183-A"
+    ],
+    "kind": "reference"
+  },
+  {
+    "id": "q42",
+    "question": "¿Qué obligaciones de seguridad tiene el empleador para proteger la vida y salud de los trabajadores?",
+    "expectedArticles": [
+      "184"
+    ],
+    "kind": "reference"
+  },
+  {
+    "id": "q43",
+    "question": "¿Qué establece el artículo 22 del Código del Trabajo?",
+    "expectedArticles": [
+      "22"
+    ],
+    "kind": "reference"
+  },
+  {
+    "id": "q44",
+    "question": "¿Qué dice el artículo 177 sobre el finiquito?",
+    "expectedArticles": [
+      "177"
+    ],
+    "kind": "reference"
+  },
+  {
+    "id": "q45",
+    "question": "¿Qué es la indemnización sustitutiva del aviso previo?",
+    "expectedArticles": [
+      "161",
+      "162"
+    ],
+    "kind": "reference"
   }
 ]

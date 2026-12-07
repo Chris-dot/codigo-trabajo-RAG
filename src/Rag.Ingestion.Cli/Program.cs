@@ -8,9 +8,11 @@ using Rag.Ingestion;
 using Rag.Ingestion.Chunking;
 using Rag.Ingestion.Parsing;
 
-// rag-ingest chunk   <pdf> [options]   Parse and chunk; write JSON Lines for inspection.
-// rag-ingest migrate        [options]   Apply pending database migrations.
-// rag-ingest ingest  <pdf> [options]   Migrate, parse, chunk, embed and store. Unchanged chunks are skipped.
+// rag-ingest chunk   <source> [options]   Parse and chunk; write JSON Lines for inspection.
+// rag-ingest migrate           [options]   Apply pending database migrations.
+// rag-ingest ingest  <source> [options]   Migrate, parse, chunk, embed and store. Unchanged chunks are skipped.
+//
+// <source> is the BCN PDF, or a .txt line dump written by --dump-lines (used by the CI evaluation).
 
 const string DocumentTitle = "Código del Trabajo (DFL 1, 2002)";
 
@@ -125,19 +127,31 @@ static async Task<int> IngestAsync(CliOptions options, CancellationToken cancell
 
 static ParsedPdf? ParsePdf(CliOptions options)
 {
-    if (options.PdfPath is not { } pdfPath || !File.Exists(pdfPath))
+    if (options.PdfPath is not { } sourcePath || !File.Exists(sourcePath))
     {
-        Console.Error.WriteLine($"PDF not found: {options.PdfPath ?? "(none given)"}. See data/README.md.");
+        Console.Error.WriteLine($"Source not found: {options.PdfPath ?? "(none given)"}. See data/README.md.");
         return null;
     }
 
-    var extractor = new PdfPigTextExtractor(options.Margin);
-    var rawLines = extractor.Extract(pdfPath);
+    IReadOnlyList<SourceLine> rawLines;
+    var droppedMarginWords = 0;
+    if (sourcePath.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+    {
+        // A line dump is already extracted; cleaning again is harmless and keeps one code path.
+        rawLines = LineDump.Read(File.ReadLines(sourcePath));
+    }
+    else
+    {
+        var extractor = new PdfPigTextExtractor(options.Margin);
+        rawLines = extractor.Extract(sourcePath);
+        droppedMarginWords = extractor.DroppedMarginWords;
+    }
+
     var lines = BcnTextCleaner.Clean(rawLines);
 
     if (options.DumpLinesPath is { } dumpPath)
     {
-        File.WriteAllLines(dumpPath, lines.Select(l => $"[p{l.Page}] {l.Text}"));
+        File.WriteAllLines(dumpPath, lines.Select(LineDump.Format));
         Console.WriteLine($"Cleaned lines written to {dumpPath}");
     }
 
@@ -150,7 +164,7 @@ static ParsedPdf? ParsePdf(CliOptions options)
 
         Pages:               {pages}
         Lines (raw/cleaned): {rawLines.Count} / {lines.Count}
-        Margin words dropped: {extractor.DroppedMarginWords}
+        Margin words dropped: {droppedMarginWords}
         Articles:            {articles.Count} ({articles.Count(a => a.Number.EndsWith("transitorio", StringComparison.Ordinal))} transitory, {articles.Count(ArticleChunker.IsRepealed)} repealed and skipped)
         Chunks:              {chunks.Count}
         Words per chunk:     min {Stat(wordCounts.DefaultIfEmpty().Min())}, avg {Stat(wordCounts.DefaultIfEmpty().Average())}, max {Stat(wordCounts.DefaultIfEmpty().Max())}
@@ -188,9 +202,11 @@ static int Usage()
 
 static void PrintUsage() => Console.Error.WriteLine("""
     Usage:
-      rag-ingest chunk   <path-to-pdf> [options]   Parse and chunk; write JSON Lines for inspection
-      rag-ingest migrate               [options]   Apply pending database migrations
-      rag-ingest ingest  <path-to-pdf> [options]   Migrate, parse, chunk, embed and store
+      rag-ingest chunk   <source> [options]   Parse and chunk; write JSON Lines for inspection
+      rag-ingest migrate          [options]   Apply pending database migrations
+      rag-ingest ingest  <source> [options]   Migrate, parse, chunk, embed and store
+
+    <source> is the BCN PDF, or a .txt line dump written by --dump-lines.
 
     Options:
       --out <file>          JSON Lines output for 'chunk' (default: data/out/chunks.jsonl)

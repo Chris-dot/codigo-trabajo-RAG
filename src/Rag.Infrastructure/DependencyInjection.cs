@@ -4,6 +4,7 @@ using Rag.Core.Abstractions;
 using Rag.Infrastructure.Embeddings;
 using Rag.Infrastructure.Health;
 using Rag.Infrastructure.Persistence;
+using Rag.Infrastructure.Retrieval;
 
 namespace Rag.Infrastructure;
 
@@ -37,6 +38,9 @@ public static class DependencyInjection
                 ?? new E5EmbedderOptions().ModelDirectory,
         });
         services.AddSingleton<IEmbedder>(sp => new E5OnnxEmbedder(sp.GetRequiredService<E5EmbedderOptions>()));
+
+        services.AddSingleton(new RetrievalOptions());
+        services.AddSingleton<IRetriever, PostgresRetriever>();
 
         services.AddHealthChecks()
             .AddCheck<PostgresHealthCheck>("postgres", tags: [HealthTags.Ready]);
