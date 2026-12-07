@@ -28,7 +28,7 @@ jobs:
         run: dotnet test --no-build -c Release
 
       - name: Validate golden set
-        run: dotnet run --no-build -c Release --project tests/Rag.Evals
+        run: dotnet run --no-build -c Release --project tests/Rag.Evals -- validate
 
   docker-build:
     runs-on: ubuntu-latest
@@ -72,3 +72,54 @@ jobs:
 
       - name: Compare C# embedder with reference
         run: dotnet test tests/Rag.ModelTests -c Release --logger "console;verbosity=normal"
+
+  # Rebuilds the corpus from the committed line dump, embeds it with the real model and scores
+  # vector, keyword and hybrid retrieval against the golden set. Fails if hybrid Recall@5 drops.
+  retrieval-eval:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: rag
+          POSTGRES_USER: rag
+          POSTGRES_PASSWORD: rag
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rag -d rag"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      RAG_CONNECTION_STRING: Host=localhost;Port=5432;Database=rag;Username=rag;Password=rag
+      MODEL_DIR: ${{ github.workspace }}/models/multilingual-e5-small
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache embedding model
+        uses: actions/cache@v4
+        with:
+          path: models/multilingual-e5-small
+          key: multilingual-e5-small-onnx-v1
+
+      - name: Download model
+        run: ./scripts/download-model.sh "$MODEL_DIR"
+
+      - name: Load the corpus
+        run: dotnet run --project src/Rag.Ingestion.Cli -c Release -- ingest tests/Rag.Evals/corpus/codigo-del-trabajo.lines.txt --model-dir "$MODEL_DIR"
+
+      - name: Evaluate retrieval
+        run: dotnet run --project tests/Rag.Evals -c Release -- run --model-dir "$MODEL_DIR" --output eval-results.json
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: eval-results.json
+          if-no-files-found: ignore
