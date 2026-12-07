@@ -55,4 +55,26 @@ public class ReciprocalRankFusionTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => ReciprocalRankFusion.Fuse([ranking], k));
     }
+
+    [Fact]
+    public void A_lower_weight_reduces_a_list_s_influence()
+    {
+        IReadOnlyList<string> vector = ["a", "b"];
+        IReadOnlyList<string> keyword = ["b", "a"];
+
+        var equal = ReciprocalRankFusion.Fuse([(vector, 1.0), (keyword, 1.0)]);
+        var vectorFavored = ReciprocalRankFusion.Fuse([(vector, 1.0), (keyword, 0.5)]);
+
+        Assert.Equal(equal[0].Score, equal[1].Score, precision: 10);
+        Assert.Equal("a", vectorFavored[0].Key);
+        Assert.Equal(1.0 / 61 + 0.5 / 62, vectorFavored[0].Score, precision: 10);
+    }
+
+    [Fact]
+    public void Negative_weights_are_rejected()
+    {
+        IReadOnlyList<string> ranking = ["a"];
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => ReciprocalRankFusion.Fuse([(ranking, -1.0)]));
+    }
 }

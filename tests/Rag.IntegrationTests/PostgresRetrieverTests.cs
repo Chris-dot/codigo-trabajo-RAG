@@ -86,6 +86,28 @@ public class PostgresRetrieverTests(PostgresFixture postgres) : IClassFixture<Po
         Assert.Equal("https://example.test/retriever", results[0].Chunk.Metadata.SourceUrl);
     }
 
+    [Fact]
+    public async Task A_question_naming_an_article_gets_that_article_first()
+    {
+        var retriever = new PostgresRetriever(postgres.DataSource, _embedder);
+
+        // Vector and keyword signals both point elsewhere; the explicit reference wins.
+        var results = await retriever.RetrieveAsync("¿Qué dice el artículo 44 sobre el finiquito? [vacaciones]", 3, RetrievalMode.Hybrid);
+
+        Assert.Equal("44", results[0].Chunk.Metadata.Articulo);
+        Assert.Equal(3, results.Count);
+    }
+
+    [Fact]
+    public async Task Article_lookup_can_be_turned_off()
+    {
+        var retriever = new PostgresRetriever(postgres.DataSource, _embedder, new RetrievalOptions { UseArticleLookup = false });
+
+        var results = await retriever.RetrieveAsync("¿Qué dice el artículo 44? [vacaciones]", 1, RetrievalMode.Vector);
+
+        Assert.Equal("67", results[0].Chunk.Metadata.Articulo);
+    }
+
     /// <summary>
     /// Embeds a question by the topic written in brackets at its end, e.g. "... [despido]".
     /// Keyword-only tests never call it, so their questions have no brackets.
