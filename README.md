@@ -37,8 +37,9 @@ Or run the API from your IDE against the containerized database:
 ```bash
 docker compose up -d db
 dotnet run --project src/Rag.Api        # opens /health/ready
-dotnet test                              # unit + integration tests
-dotnet run --project tests/Rag.Evals     # validates the golden set
+dotnet test                                          # unit + integration tests
+dotnet run --project tests/Rag.Evals -- validate     # checks the golden set
+dotnet run --project tests/Rag.Evals -c Release -- run   # retrieval metrics (after loading the Código, below)
 ```
 
 **Secrets** (LLM keys, cloud connection strings) go in user-secrets, never in the repo:
@@ -62,6 +63,16 @@ dotnet run --project src/Rag.Ingestion.Cli -c Release -- ingest data/raw/codigo-
 ```
 
 Use `--connection "<connection string>"` or the `RAG_CONNECTION_STRING` variable to load a cloud database instead of the local one.
+
+### Setting up another machine (Windows)
+
+1. Check **Task Manager → Performance → CPU → Virtualization: Enabled**. If it's disabled, turn on Intel VT-x / AMD SVM in the BIOS.
+2. Install **Git**, the **.NET 10 SDK** and an editor that supports .NET 10 (VS Code + C# Dev Kit, Visual Studio 2026 or Rider).
+3. **WSL 2:** run `wsl --install` (if it says the distribution already exists, check `wsl -l -v` shows VERSION 2, then `wsl --update`).
+4. **Docker Desktop:** per-user installation with the **WSL 2** backend; wait for "Engine running", then `docker run hello-world`.
+5. `git clone https://github.com/Chris-dot/codigo-trabajo-RAG.git`, then run every command from that folder (`docker compose` fails with "no configuration file provided" elsewhere).
+6. `dotnet test` (also proves Docker works: the integration tests start their own pgvector).
+7. Copy or download the PDF to `data/raw/`, download the model, `docker compose up -d db`, then `ingest`: you get the same 792 chunks. Each machine keeps its own local database.
 
 ---
 
@@ -94,6 +105,7 @@ Use `--connection "<connection string>"` or the `RAG_CONNECTION_STRING` variable
 | PDF parsing | PdfPig | Word positions let the parser drop BCN's margin notes |
 | Embeddings | `multilingual-e5-small` (384 dims) via ONNX Runtime 1.30, in-process; tokenizer via `Microsoft.ML.Tokenizers` | Free, no rate limits, handles Spanish; a CI job checks it matches Hugging Face's output |
 | Vector store | Postgres 16 + pgvector (Supabase / Neon free tier), Npgsql + `Pgvector` | Hybrid search (vector + full-text) in one database |
+| Retrieval | Vector (cosine) + BM25 in SQL, weighted RRF, exact article lookup | Measured on a golden set on every PR (ADR 0004) |
 | Backend | ASP.NET Core minimal API, Docker | Answers streamed to the browser (SSE) |
 | Backend hosting | Azure Container Apps (scale to zero) | Monthly free allowance |
 | Frontend | React (Vite) or Blazor on Azure Static Web Apps (free plan) | |
@@ -111,15 +123,15 @@ Use `--connection "<connection string>"` or the `RAG_CONNECTION_STRING` variable
 ```
 src/
   Rag.Api/                # ASP.NET Core minimal API (health checks so far)
-  Rag.Core/               # Models and interfaces (IEmbedder, IChunkStore, IRetriever, IChatProvider), RRF
-  Rag.Infrastructure/     # Postgres/pgvector store, migrations runner, ONNX embedder (Groq/Gemini later)
+  Rag.Core/               # Models, interfaces (IEmbedder, IChunkStore, IRetriever, IChatProvider), RRF, article references, metrics
+  Rag.Infrastructure/     # Postgres/pgvector store and retriever (vector, BM25, hybrid), migrations, ONNX embedder
   Rag.Ingestion/          # PDF text extraction, cleaning, article parsing, chunking, ingestion service
   Rag.Ingestion.Cli/      # `rag-ingest` command: chunk / migrate / ingest
 tests/
   Rag.UnitTests/
   Rag.IntegrationTests/   # Testcontainers + real pgvector, API health endpoint
   Rag.ModelTests/         # Embedder vs Hugging Face reference (runs in the embedding-parity CI job)
-  Rag.Evals/              # Golden-set evaluation (Stage 2)
+  Rag.Evals/              # `rag-evals`: golden set (golden.json), corpus line dump, retrieval metrics
 db/migrations/            # SQL migrations, embedded in Rag.Infrastructure
 scripts/                  # download-model.ps1 / .sh
 tools/                    # embedding_reference.py (Hugging Face reference for the parity check)
