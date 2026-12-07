@@ -15,7 +15,7 @@ using Rag.Infrastructure.Retrieval;
 //   --connection <cs>              Postgres connection string (default: $RAG_CONNECTION_STRING, else local Docker)
 //   --model-dir <dir>              Embedding model folder (default: models/multilingual-e5-small)
 //   --output <file>                JSON results (default: data/out/eval-results.json)
-//   --min-recall-at-5 <0-1>        Fail (exit code 2) if hybrid Recall@5 is below this
+//   --min-recall-at-5 <0-1>        Fail (exit code 2) if the default method's Recall@5 is below this
 
 const int CandidateDepth = 20;
 int[] recallCutoffs = [1, 3, 5, 10];
@@ -60,20 +60,34 @@ await using (var count = dataSource.CreateCommand("select count(*) from chunks w
 }
 
 using var embedder = new E5OnnxEmbedder(new E5EmbedderOptions { ModelDirectory = modelDirectory });
-var retriever = new PostgresRetriever(dataSource, embedder);
+
+// Plain methods first, then hybrid variants. "default" is what the API uses (RetrievalOptions defaults).
+var defaults = new RetrievalOptions();
+var noLookup = defaults with { UseArticleLookup = false };
+EvalConfig[] configs =
+[
+    new("vector", RetrievalMode.Vector, noLookup),
+    new("keyword (BM25)", RetrievalMode.Keyword, noLookup),
+    new("hybrid, keyword weight 1.0", RetrievalMode.Hybrid, noLookup with { KeywordWeight = 1.0 }),
+    new("hybrid, keyword weight 0.5", RetrievalMode.Hybrid, noLookup with { KeywordWeight = 0.5 }),
+    new("hybrid, keyword weight 0.25", RetrievalMode.Hybrid, noLookup with { KeywordWeight = 0.25 }),
+    new($"hybrid, keyword weight {defaults.KeywordWeight:0.##} + article lookup (default)", RetrievalMode.Hybrid, defaults, IsDefault: true),
+];
 
 var results = new List<MethodResult>();
-foreach (var mode in Enum.GetValues<RetrievalMode>())
+foreach (var config in configs)
 {
+    var retriever = new PostgresRetriever(dataSource, embedder, config.Options);
     var perQuestion = new List<QuestionResult>();
     foreach (var item in golden)
     {
-        var retrieved = await retriever.RetrieveAsync(item.Question, CandidateDepth, mode);
+        var retrieved = await retriever.RetrieveAsync(item.Question, CandidateDepth, config.Mode);
         var articles = RetrievalMetrics.UniqueInOrder(retrieved.Select(r => r.Chunk.Metadata.Articulo ?? "?"));
         var relevant = item.ExpectedArticles.ToHashSet(StringComparer.Ordinal);
 
         perQuestion.Add(new QuestionResult(
             item.Id,
+            item.Kind,
             item.Question,
             item.ExpectedArticles,
             articles.Take(5).ToList(),
@@ -82,7 +96,8 @@ foreach (var mode in Enum.GetValues<RetrievalMode>())
     }
 
     results.Add(new MethodResult(
-        mode.ToString().ToLowerInvariant(),
+        config.Name,
+        config.IsDefault,
         recallCutoffs.ToDictionary(k => k, k => perQuestion.Average(q => q.RecallAt[k])),
         perQuestion.Average(q => q.ReciprocalRank),
         perQuestion));
@@ -107,14 +122,14 @@ Console.WriteLine($"Results written to {Path.GetFullPath(outputPath)}");
 if (options.GetValueOrDefault("--min-recall-at-5") is { } threshold)
 {
     var minimum = double.Parse(threshold, CultureInfo.InvariantCulture);
-    var hybrid = results.Single(r => r.Method == "hybrid").RecallAt[5];
-    if (hybrid < minimum)
+    var recall = results.Single(r => r.IsDefault).RecallAt[5];
+    if (recall < minimum)
     {
-        Console.Error.WriteLine($"Hybrid Recall@5 {hybrid:F3} is below the required {minimum:F3}.");
+        Console.Error.WriteLine($"Default retrieval Recall@5 {recall:F3} is below the required {minimum:F3}.");
         return 2;
     }
 
-    Console.WriteLine($"Hybrid Recall@5 {hybrid:F3} meets the required {minimum:F3}.");
+    Console.WriteLine($"Default retrieval Recall@5 {recall:F3} meets the required {minimum:F3}.");
 }
 
 return 0;
@@ -124,18 +139,19 @@ static string BuildReport(List<MethodResult> results, int questions)
     var report = new StringBuilder();
     report.AppendLine(CultureInfo.InvariantCulture, $"### Retrieval evaluation ({questions} questions)");
     report.AppendLine();
-    report.AppendLine("| Method | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR@10 |");
-    report.AppendLine("|---|---|---|---|---|---|");
+    report.AppendLine("| Method | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR@10 | Recall@5 natural | Recall@5 reference |");
+    report.AppendLine("|---|---|---|---|---|---|---|---|");
     foreach (var r in results)
     {
+        var name = r.IsDefault ? $"**{r.Method}**" : r.Method;
         report.AppendLine(CultureInfo.InvariantCulture,
-            $"| {r.Method} | {r.RecallAt[1]:F3} | {r.RecallAt[3]:F3} | {r.RecallAt[5]:F3} | {r.RecallAt[10]:F3} | {r.Mrr:F3} |");
+            $"| {name} | {r.RecallAt[1]:F3} | {r.RecallAt[3]:F3} | {r.RecallAt[5]:F3} | {r.RecallAt[10]:F3} | {r.Mrr:F3} | {ByKind(r, "natural"):F3} | {ByKind(r, "reference"):F3} |");
     }
 
-    var hybrid = results.Single(r => r.Method == "hybrid");
-    var misses = hybrid.Questions.Where(q => q.RecallAt[5] < 1).ToList();
+    var chosen = results.Single(r => r.IsDefault);
+    var misses = chosen.Questions.Where(q => q.RecallAt[5] < 1).ToList();
     report.AppendLine();
-    report.AppendLine(CultureInfo.InvariantCulture, $"Hybrid questions not fully answered in the top 5: {misses.Count}");
+    report.AppendLine(CultureInfo.InvariantCulture, $"Questions the default method does not fully answer in the top 5: {misses.Count}");
     foreach (var miss in misses)
     {
         report.AppendLine(CultureInfo.InvariantCulture,
@@ -144,6 +160,12 @@ static string BuildReport(List<MethodResult> results, int questions)
 
     report.AppendLine();
     return report.ToString();
+
+    static double ByKind(MethodResult result, string kind)
+    {
+        var ofKind = result.Questions.Where(q => q.Kind == kind).ToList();
+        return ofKind.Count == 0 ? 0 : ofKind.Average(q => q.RecallAt[5]);
+    }
 }
 
 static List<GoldenItem>? LoadGolden()
@@ -196,12 +218,15 @@ static Dictionary<string, string>? ParseOptions(string[] args)
 
 internal sealed record GoldenItem(string Id, string Question, IReadOnlyList<string> ExpectedArticles, string Kind);
 
+internal sealed record EvalConfig(string Name, RetrievalMode Mode, RetrievalOptions Options, bool IsDefault = false);
+
 internal sealed record QuestionResult(
     string Id,
+    string Kind,
     string Question,
     IReadOnlyList<string> ExpectedArticles,
     IReadOnlyList<string> TopArticles,
     Dictionary<int, double> RecallAt,
     double ReciprocalRank);
 
-internal sealed record MethodResult(string Method, Dictionary<int, double> RecallAt, double Mrr, List<QuestionResult> Questions);
+internal sealed record MethodResult(string Method, bool IsDefault, Dictionary<int, double> RecallAt, double Mrr, List<QuestionResult> Questions);
