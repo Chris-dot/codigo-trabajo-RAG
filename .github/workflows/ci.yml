@@ -57,7 +57,7 @@ jobs:
           python-version: "3.12"
 
       - name: Cache embedding model
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: models/multilingual-e5-small
           key: multilingual-e5-small-onnx-v1
@@ -102,7 +102,7 @@ jobs:
           global-json-file: global.json
 
       - name: Cache embedding model
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: models/multilingual-e5-small
           key: multilingual-e5-small-onnx-v1
