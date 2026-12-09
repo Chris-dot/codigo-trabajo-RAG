@@ -19,6 +19,13 @@ A production-grade Retrieval-Augmented Generation (RAG) application that answers
 | 7. Infrastructure and CI/CD | Partly done: CI (build, tests, Docker image, embedding parity, retrieval eval) and Dependabot | |
 | 8. Presentation | Pending | |
 
+### Open items
+
+- [ ] Re-run `rag-ingest chunk` on the real PDF after the PdfPig 0.1.9 → 0.1.16 update ([#16](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/16)) and confirm 732 articles / 792 chunks. CI only covers the committed text dump, not PDF extraction.
+- [ ] Turn on **Settings → General → Automatically delete head branches**.
+- [ ] Review the golden set questions (`tests/Rag.Evals/golden.json`) and add a held-out set to confirm the Stage 2 tuning.
+- [ ] Before Stage 3: create free API keys at console.groq.com and aistudio.google.com (stored with `dotnet user-secrets`, never in the repo).
+
 ---
 
 ## Quick Start
@@ -102,14 +109,14 @@ Use `--connection "<connection string>"` or the `RAG_CONNECTION_STRING` variable
 | Runtime | .NET 10 (LTS), C# | See ADR 0001 |
 | LLM (primary) | Groq (free tier) | Fast; returns 429 at the limit instead of charging |
 | LLM (fallback) | Gemini (free tier) | Automatic fallback when Groq is rate-limited or down |
-| PDF parsing | PdfPig | Word positions let the parser drop BCN's margin notes |
-| Embeddings | `multilingual-e5-small` (384 dims) via ONNX Runtime 1.30, in-process; tokenizer via `Microsoft.ML.Tokenizers` | Free, no rate limits, handles Spanish; a CI job checks it matches Hugging Face's output |
-| Vector store | Postgres 16 + pgvector (Supabase / Neon free tier), Npgsql + `Pgvector` | Hybrid search (vector + full-text) in one database |
+| PDF parsing | PdfPig 0.1.16 | Word positions let the parser drop BCN's margin notes |
+| Embeddings | `multilingual-e5-small` (384 dims) via ONNX Runtime 1.32, in-process; tokenizer via `Microsoft.ML.Tokenizers` 3.0 | Free, no rate limits, handles Spanish; a CI job checks it matches Hugging Face's output |
+| Vector store | Postgres 16 + pgvector 0.8 (Supabase / Neon free tier), Npgsql 11 + `Pgvector` | Hybrid search (vector + full-text) in one database |
 | Retrieval | Vector (cosine) + BM25 in SQL, weighted RRF, exact article lookup | Measured on a golden set on every PR (ADR 0004) |
 | Backend | ASP.NET Core minimal API, Docker | Answers streamed to the browser (SSE) |
 | Backend hosting | Azure Container Apps (scale to zero) | Monthly free allowance |
 | Frontend | React (Vite) or Blazor on Azure Static Web Apps (free plan) | |
-| CI/CD | GitHub Actions + GHCR, Dependabot | |
+| CI/CD | GitHub Actions + GHCR, Dependabot (major .NET updates ignored: the project stays on the .NET 10 LTS) | |
 | Tests | xUnit, Testcontainers (real pgvector), `WebApplicationFactory` | |
 | Infrastructure as code | Bicep | |
 | Observability | OpenTelemetry → Application Insights / Aspire dashboard | |
@@ -149,7 +156,7 @@ infra/                    # Bicep (Stage 7)
 
 
 - [x] Create the repo ([Chris-dot/codigo-trabajo-RAG](https://github.com/Chris-dot/codigo-trabajo-RAG)); all changes go through pull requests with CI.
-- [x] Protect `main`: the "ProtectedBranch" ruleset blocks deletion and force pushes, requires a pull request, and requires the `build-and-test`, `docker-build` and `embedding-parity` checks.
+- [x] Protect `main`: the "ProtectedBranch" ruleset blocks deletion and force pushes, requires a pull request, and requires the `build-and-test`, `docker-build`, `embedding-parity` and `retrieval-eval` checks.
 - [x] Set up the solution layout shown above.
 - [x] Add `docker-compose.yml` with `pgvector/pgvector:pg16` + the API, so `docker compose up` runs everything.
 - [ ] Create accounts: Groq, Google AI Studio (Gemini), Supabase or Neon, Azure.
