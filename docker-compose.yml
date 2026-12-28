@@ -25,6 +25,13 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Postgres: "Host=db;Port=5432;Database=rag;Username=rag;Password=${POSTGRES_PASSWORD:-rag}"
+      Embeddings__ModelDirectory: /app/models/multilingual-e5-small
+      # user-secrets don't reach containers: put the keys in .env (git-ignored), see .env.example.
+      Llm__Groq__ApiKey: ${GROQ_API_KEY:-}
+      Llm__Gemini__ApiKey: ${GEMINI_API_KEY:-}
+    volumes:
+      # Downloaded with scripts/download-model.*; mounted read-only instead of baked into the image (for now).
+      - ./models:/app/models:ro
     ports:
       - "8080:8080"
     depends_on:

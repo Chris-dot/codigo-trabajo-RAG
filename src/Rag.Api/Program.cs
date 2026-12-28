@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Rag.Api.Chat;
 using Rag.Api.Health;
+using Rag.Core.Abstractions;
+using Rag.Core.Answering;
 using Rag.Infrastructure;
 using Rag.Infrastructure.Health;
 
@@ -7,7 +10,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
-builder.Services.AddRagInfrastructure(builder.Configuration);
+builder.Services.AddRagInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
+builder.Services.AddSingleton(new AnswerOptions());
+builder.Services.AddSingleton(sp => new AnswerService(
+    sp.GetRequiredService<IRetriever>(),
+    sp.GetRequiredService<IChatProvider>(),
+    sp.GetRequiredService<AnswerOptions>()));
 
 var app = builder.Build();
 
@@ -25,7 +33,9 @@ app.MapHealthChecks("/health", new HealthCheckOptions
     Predicate = _ => false,
 });
 
-// Readiness: Postgres and pgvector are reachable.
+app.MapChatEndpoints();
+
+// Readiness: Postgres and pgvector are reachable, and which LLM providers are configured.
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains(HealthTags.Ready),
