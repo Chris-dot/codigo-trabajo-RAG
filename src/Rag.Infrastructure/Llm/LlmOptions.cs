@@ -16,6 +16,11 @@ public sealed record LlmProviderOptions
 
     public string? ApiKey { get; init; }
 
+    /// <summary>
+    /// Use another provider's key, e.g. a second Gemini model with the Gemini key, so the secret is stored once.
+    /// </summary>
+    public string? ApiKeyFrom { get; init; }
+
     public double Temperature { get; init; } = 0.2;
 
     public int MaxTokens { get; init; } = 1024;
@@ -39,5 +44,5 @@ public sealed record LlmOptions
     public const string SectionName = "Llm";
 
     /// <summary>Providers to try, in order. Unconfigured ones (no API key) are skipped.</summary>
-    public IReadOnlyList<string> Order { get; init; } = ["Groq", "Gemini"];
+    public IReadOnlyList<string> Order { get; init; } = ["Groq", "Gemini", "GeminiLite"];
 }

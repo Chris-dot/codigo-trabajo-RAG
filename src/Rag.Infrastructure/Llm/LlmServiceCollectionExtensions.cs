@@ -26,6 +26,13 @@ public static class LlmServiceCollectionExtensions
                 with { Name = name })
             .ToList();
 
+        // A provider can borrow another's key (two Gemini models, one Gemini key).
+        providers = providers
+            .Select(p => string.IsNullOrWhiteSpace(p.ApiKey) && p.ApiKeyFrom is { Length: > 0 } source
+                ? p with { ApiKey = configuration[$"{LlmOptions.SectionName}:{source}:ApiKey"] }
+                : p)
+            .ToList();
+
         foreach (var provider in providers)
         {
             services.AddHttpClient(OpenAiCompatibleChatProvider.HttpClientName(provider.Name), client =>
