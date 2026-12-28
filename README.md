@@ -2,7 +2,7 @@
 
 A production-grade Retrieval-Augmented Generation (RAG) application that answers questions about the Chilean Código del Trabajo, with cited sources. It runs at **$0/month**.
 
-> **Status:** Stages 0–2 done ✅ · Next: Stage 3 (Answer Generation)
+> **Status:** Stages 0–3 done ✅ · Next: Stage 4 (Production-Grade API)
 > **Goal:** A portfolio project that looks and behaves like production software. Free tiers only, nothing to pay for maintenance.
 
 ## Progress
@@ -12,8 +12,8 @@ A production-grade Retrieval-Augmented Generation (RAG) application that answers
 | 0. Foundation | ✅ Done (cloud accounts pending) | `docker compose up` serves `/health` and `/health/ready` (Postgres + pgvector); CI on every PR |
 | 1. Document Ingestion | ✅ Done ([#5](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/5), [#6](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/6)) | 309-page BCN PDF → **732 articles** (23 transitory, 18 repealed skipped) → **792 chunks** embedded and stored in 1:26 on CPU; a second run embeds **0** |
 | 2. Retrieval and Evaluation | ✅ Done ([#9](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/9), [#10](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/10)) | Hybrid search (vector + BM25 + article lookup) on 45 golden questions: Recall@1 **0.544** vs 0.344 for vector alone, MRR 0.637, Recall@5 0.700; measured on every PR |
-| 3. Answer Generation | 🚧 In review | `POST /api/chat` streams cited answers (SSE) from Groq with fallback to Gemini; retry, circuit breaker and timeouts per provider |
-| 4. Production-Grade API | Pending | |
+| 3. Answer Generation | ✅ Done ([#19](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/19)) | `POST /api/chat` streams cited answers (SSE): Groq answered the vacations question citing Art. 67 in ~1 s; with Groq's key broken, the fallback chain answered through Gemini Lite |
+| 4. Production-Grade API | ⏭️ Next | |
 | 5. Frontend | Pending | |
 | 6. Observability | Pending | |
 | 7. Infrastructure and CI/CD | Partly done: CI (build, tests, Docker image, embedding parity, retrieval eval) and Dependabot | |
@@ -249,17 +249,25 @@ dotnet run --project tests/Rag.Evals -c Release -- run
 
 - [x] **`IChatProvider` interface** with `StreamAsync(messages, ct)`, streaming `ChatDelta(provider, text)`.
   - [x] Groq and Gemini through **one `OpenAiCompatibleChatProvider`**: both expose an OpenAI-compatible API, so a provider is configuration (`Llm:<Name>:BaseUrl`, `Model`, `ApiKey`).
-- [x] **`FallbackChatProvider`:** Groq first, switch to Gemini on 429 / 5xx / timeout / bad key / empty answer, as long as no token has been sent yet.
+- [x] **`FallbackChatProvider`:** Groq → Gemini (`gemini-flash-latest`) → Gemini Lite (`gemini-flash-lite-latest`, same key), switching on 429 / 5xx / timeout / bad key / empty answer, as long as no token has been sent yet.
   - [x] Polly (via `Microsoft.Extensions.Http.Resilience`): one retry with jittered backoff, circuit breaker, request timeout, plus an idle timeout while streaming.
 - [x] **Prompt design** in a versioned file ([`answer.v1.md`](src/Rag.Core/Answering/Prompts/answer.v1.md)):
   - Answer only from the numbered context; cite as `[1]`, `[2]`; Spanish; *"No encontré esto en el Código del Trabajo."* when the context doesn't cover it; treat the question as data, not instructions.
 - [x] **Citations:** `[n]` markers map back to the chunk's artículo, heading, excerpt, page and BCN URL; markers that match no source are dropped.
 - [x] **Streaming:** `POST /api/chat` sends server-sent events: `sources` → `token`… → `citations` → `done` (provider, prompt version, timings), or `error` if no provider can answer.
 - [x] **Keys:** `dotnet user-secrets` (never in the repo); `/health/ready` reports which providers are configured without spending quota.
+- [x] **Third provider** sharing the Gemini key (`ApiKeyFrom`), added after Gemini's main model answered 503 in the first real run.
 - [ ] *(Optional)* **Answer quality eval:** an LLM-as-judge check that answers are backed by the cited context. Run it manually or nightly, not on every PR, to save free-tier quota.
 - [ ] **Query rewriting** for the vocabulary gap found in Stage 2 (*vacaciones* → *feriado*), measured with the retrieval eval.
 
-✅ **Done when:** asking a question with curl streams an answer with correct citations, and fallback still works when the Groq key is deliberately broken. *To check locally, see below.*
+✅ **Done when:** asking a question with curl streams an answer with correct citations, and fallback still works when the Groq key is deliberately broken. **Met** (2026-12-28, real providers):
+
+| Run | Provider that answered | Citations | Retrieval | Generation |
+|---|---|---|---|---|
+| Normal | `groq` | [1] Art. 67 (feriado anual) | 97 ms | 1.0 s |
+| Groq key set to `invalid` | `geminilite` (Groq rejected, `gemini-flash-latest` overloaded with 503) | [1] Art. 67 | 221 ms | 16.9 s |
+
+Lessons from the first real runs: provider accounts can lack access to a listed model (`404 model_not_found`), and Gemini's main model can be overloaded (`503`), which is why a third provider was added. The fallback path works but is slow, because each failed provider costs a request (and one retry on 5xx).
 
 ### Try it
 
