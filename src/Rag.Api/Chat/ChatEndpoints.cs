@@ -1,4 +1,6 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Unicode;
 using Rag.Core.Abstractions;
 using Rag.Core.Answering;
 
@@ -8,7 +10,11 @@ public sealed record ChatRequest(string? Question);
 
 public static class ChatEndpoints
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    // Keep "Código" readable in the stream instead of "C\u00F3digo"; HTML-sensitive characters stay escaped.
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
+    };
 
     public static IEndpointRouteBuilder MapChatEndpoints(this IEndpointRouteBuilder app)
     {

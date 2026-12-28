@@ -37,6 +37,7 @@ public class ChatEndpointTests(WebApplicationFactory<Program> factory) : IClassF
         Assert.Equal(["citations", "done"], events.TakeLast(2));
         Assert.Contains("\"articulo\":\"67\"", body, StringComparison.Ordinal);
         Assert.Contains("\"provider\":\"scripted\"", body, StringComparison.Ordinal);
+        Assert.Contains("Código del Trabajo", body, StringComparison.Ordinal);
     }
 
     [Theory]
