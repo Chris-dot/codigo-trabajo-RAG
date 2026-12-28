@@ -12,7 +12,7 @@ A production-grade Retrieval-Augmented Generation (RAG) application that answers
 | 0. Foundation | ✅ Done (cloud accounts pending) | `docker compose up` serves `/health` and `/health/ready` (Postgres + pgvector); CI on every PR |
 | 1. Document Ingestion | ✅ Done ([#5](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/5), [#6](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/6)) | 309-page BCN PDF → **732 articles** (23 transitory, 18 repealed skipped) → **792 chunks** embedded and stored in 1:26 on CPU; a second run embeds **0** |
 | 2. Retrieval and Evaluation | ✅ Done ([#9](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/9), [#10](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/10)) | Hybrid search (vector + BM25 + article lookup) on 45 golden questions: Recall@1 **0.544** vs 0.344 for vector alone, MRR 0.637, Recall@5 0.700; measured on every PR |
-| 3. Answer Generation | ⏭️ Next | |
+| 3. Answer Generation | 🚧 In review | `POST /api/chat` streams cited answers (SSE) from Groq with fallback to Gemini; retry, circuit breaker and timeouts per provider |
 | 4. Production-Grade API | Pending | |
 | 5. Frontend | Pending | |
 | 6. Observability | Pending | |
@@ -21,10 +21,10 @@ A production-grade Retrieval-Augmented Generation (RAG) application that answers
 
 ### Open items
 
-- [ ] Re-run `rag-ingest chunk` on the real PDF after the PdfPig 0.1.9 → 0.1.16 update ([#16](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/16)) and confirm 732 articles / 792 chunks. CI only covers the committed text dump, not PDF extraction.
+- [x] Re-run `rag-ingest chunk` on the real PDF after the PdfPig 0.1.9 → 0.1.16 update ([#16](https://github.com/Chris-dot/codigo-trabajo-RAG/pull/16)): still 732 articles / 792 chunks, identical output.
 - [ ] Turn on **Settings → General → Automatically delete head branches**.
 - [ ] Review the golden set questions (`tests/Rag.Evals/golden.json`) and add a held-out set to confirm the Stage 2 tuning.
-- [ ] Before Stage 3: create free API keys at console.groq.com and aistudio.google.com (stored with `dotnet user-secrets`, never in the repo).
+- [x] Before Stage 3: create free API keys at console.groq.com and aistudio.google.com (stored with `dotnet user-secrets`, never in the repo).
 
 ---
 
@@ -107,9 +107,8 @@ Use `--connection "<connection string>"` or the `RAG_CONNECTION_STRING` variable
 | Layer | Choice | Why |
 |---|---|---|
 | Runtime | .NET 10 (LTS), C# | See ADR 0001 |
-| LLM (primary) | Groq (free tier) | Fast; returns 429 at the limit instead of charging |
-| LLM (fallback) | Gemini (free tier) | Automatic fallback when Groq is rate-limited or down |
 | PDF parsing | PdfPig 0.1.16 | Word positions let the parser drop BCN's margin notes |
+| LLMs | Groq (`llama-3.3-70b-versatile`) → Gemini (`gemini-flash-latest`) through one OpenAI-compatible client; Polly resilience | Free tiers; fallback keeps answering when one is rate-limited (ADR 0005) |
 | Embeddings | `multilingual-e5-small` (384 dims) via ONNX Runtime 1.32, in-process; tokenizer via `Microsoft.ML.Tokenizers` 3.0 | Free, no rate limits, handles Spanish; a CI job checks it matches Hugging Face's output |
 | Vector store | Postgres 16 + pgvector 0.8 (Supabase / Neon free tier), Npgsql 11 + `Pgvector` | Hybrid search (vector + full-text) in one database |
 | Retrieval | Vector (cosine) + BM25 in SQL, weighted RRF, exact article lookup | Measured on a golden set on every PR (ADR 0004) |
@@ -248,22 +247,41 @@ dotnet run --project tests/Rag.Evals -c Release -- run
 
 ## Stage 3: Answer Generation
 
-
-- [ ] **`IChatProvider` interface** with `StreamAsync(messages, ct)`.
-  - [ ] `GroqProvider`
-  - [ ] `GeminiProvider`
-- [ ] **`FallbackChatProvider`:** Groq first, switch to Gemini on 429 / 5xx / timeout.
-  - [ ] Polly retries with backoff + circuit breaker.
-- [ ] **Prompt design** (kept in versioned files, not inline strings):
-  - Answer only from the provided context.
-  - Cite chunks as `[1]`, `[2]`, …
-  - Answer in Spanish.
-  - Reply *"no encontré esto en el Código"* when the context doesn't cover the question.
-- [ ] **Citations:** map `[n]` markers back to chunk metadata and return them as structured data (artículo, excerpt, URL).
-- [ ] **Streaming:** `POST /api/chat` sends server-sent events: `token` → `citations` → `done`.
+- [x] **`IChatProvider` interface** with `StreamAsync(messages, ct)`, streaming `ChatDelta(provider, text)`.
+  - [x] Groq and Gemini through **one `OpenAiCompatibleChatProvider`**: both expose an OpenAI-compatible API, so a provider is configuration (`Llm:<Name>:BaseUrl`, `Model`, `ApiKey`).
+- [x] **`FallbackChatProvider`:** Groq first, switch to Gemini on 429 / 5xx / timeout / bad key / empty answer, as long as no token has been sent yet.
+  - [x] Polly (via `Microsoft.Extensions.Http.Resilience`): one retry with jittered backoff, circuit breaker, request timeout, plus an idle timeout while streaming.
+- [x] **Prompt design** in a versioned file ([`answer.v1.md`](src/Rag.Core/Answering/Prompts/answer.v1.md)):
+  - Answer only from the numbered context; cite as `[1]`, `[2]`; Spanish; *"No encontré esto en el Código del Trabajo."* when the context doesn't cover it; treat the question as data, not instructions.
+- [x] **Citations:** `[n]` markers map back to the chunk's artículo, heading, excerpt, page and BCN URL; markers that match no source are dropped.
+- [x] **Streaming:** `POST /api/chat` sends server-sent events: `sources` → `token`… → `citations` → `done` (provider, prompt version, timings), or `error` if no provider can answer.
+- [x] **Keys:** `dotnet user-secrets` (never in the repo); `/health/ready` reports which providers are configured without spending quota.
 - [ ] *(Optional)* **Answer quality eval:** an LLM-as-judge check that answers are backed by the cited context. Run it manually or nightly, not on every PR, to save free-tier quota.
+- [ ] **Query rewriting** for the vocabulary gap found in Stage 2 (*vacaciones* → *feriado*), measured with the retrieval eval.
 
-✅ **Done when:** asking a question with curl streams an answer with correct citations, and fallback still works when the Groq key is deliberately broken.
+✅ **Done when:** asking a question with curl streams an answer with correct citations, and fallback still works when the Groq key is deliberately broken. *To check locally, see below.*
+
+### Try it
+
+```bash
+# Once per machine: store the keys (see "Before Stage 3" in Open items)
+dotnet user-secrets --project src/Rag.Api set "Llm:Groq:ApiKey" "gsk_..."
+dotnet user-secrets --project src/Rag.Api set "Llm:Gemini:ApiKey" "AIza..."
+
+docker compose up -d db
+dotnet run --project src/Rag.Api
+# http://localhost:5203/health/ready → "llm": Healthy, providers groq → gemini
+```
+
+Then send the requests in [`src/Rag.Api/Rag.Api.http`](src/Rag.Api/Rag.Api.http) (VS Code REST Client or Visual Studio), or with curl:
+
+```bash
+curl -N -X POST http://localhost:5203/api/chat -H "Content-Type: application/json" -d "{\"question\":\"¿Cuántos días de vacaciones me corresponden al año?\"}"
+```
+
+To test the fallback, break the Groq key (`dotnet user-secrets --project src/Rag.Api set "Llm:Groq:ApiKey" "invalid"`), ask again, and check that `done` reports `"provider":"gemini"`.
+
+See [ADR 0005](docs/adr/0005-llm-providers-openai-compatible-fallback.md) for the design.
 
 ---
 

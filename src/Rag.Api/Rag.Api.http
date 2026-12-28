@@ -1,0 +1,31 @@
+# Requests for the VS Code REST Client extension or Visual Studio's .http editor.
+# Start the API first: dotnet run --project src/Rag.Api
+
+@api = http://localhost:5203
+
+### Readiness: database, pgvector and the configured LLM providers
+GET {{api}}/health/ready
+
+### Ask a question (server-sent events: sources, token..., citations, done)
+POST {{api}}/api/chat
+Content-Type: application/json
+
+{
+  "question": "¿Cuántos días de vacaciones me corresponden al año?"
+}
+
+### A question the Código does not answer: expect "No encontré esto en el Código del Trabajo."
+POST {{api}}/api/chat
+Content-Type: application/json
+
+{
+  "question": "¿Qué tiempo va a hacer mañana en Santiago?"
+}
+
+### Validation error (400)
+POST {{api}}/api/chat
+Content-Type: application/json
+
+{
+  "question": ""
+}
